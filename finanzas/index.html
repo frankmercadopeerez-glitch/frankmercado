@@ -2354,6 +2354,38 @@
         return map[nombre] || nombre;
       }
 
+      function rubroMovimientoCarro(t) {
+        const categoria = normalizarCategoriaNombre(t.categoria || "");
+        if (t.tipo === "ingreso" && categoria === "Producido Carro") return "ingresos";
+        if (t.tipo !== "gasto") return null;
+        if (categoria === "Gastos del Carro") return "gastos";
+        if (categoria === "Cuota de Vehiculo") return "cuota";
+        if (categoria === "Gasolina") return "gasolina";
+        return null;
+      }
+
+      function resumenVacioCarro() {
+        return { ingresos: 0, gastos: 0, cuota: 0, gasolina: 0, cantidad: 0 };
+      }
+
+      function acumularMovimientoCarro(resumen, rubro, monto) {
+        resumen[rubro] += Number(monto) || 0;
+        resumen.cantidad += 1;
+      }
+
+      function egresosResumenCarro(resumen) {
+        return resumen.gastos + resumen.cuota + resumen.gasolina;
+      }
+
+      function resumirMovimientosCarro(movimientos) {
+        const resumen = resumenVacioCarro();
+        for (const t of movimientos) {
+          const rubro = rubroMovimientoCarro(t);
+          if (rubro) acumularMovimientoCarro(resumen, rubro, t.monto);
+        }
+        return resumen;
+      }
+
       // Saldos iniciales (capital real al momento de empezar a registrar — 13 may 2026)
       const SALDOS_INICIALES = {
         Bancolombia: 0,
@@ -3465,33 +3497,9 @@
 
         // ── Widget negocio del carro: acumulado histórico ─────
         // Este resumen usa todos los registros, independientemente del mes seleccionado.
-        const movimientosCarro = transactions.filter((t) =>
-          ["Producido Carro", "Gastos del Carro", "Cuota de Vehiculo"].includes(
-            normalizarCategoriaNombre(t.categoria || ""),
-          ),
-        );
-        const producidoTotal = movimientosCarro
-          .filter(
-            (t) =>
-              t.tipo === "ingreso" &&
-              normalizarCategoriaNombre(t.categoria || "") === "Producido Carro",
-          )
-          .reduce((s, t) => s + t.monto, 0);
-        const gastosCarro = movimientosCarro
-          .filter(
-            (t) =>
-              t.tipo === "gasto" &&
-              normalizarCategoriaNombre(t.categoria || "") === "Gastos del Carro",
-          )
-          .reduce((s, t) => s + t.monto, 0);
-        const cuotaCarro = movimientosCarro
-          .filter(
-            (t) =>
-              t.tipo === "gasto" &&
-              normalizarCategoriaNombre(t.categoria || "") === "Cuota de Vehiculo",
-          )
-          .reduce((s, t) => s + t.monto, 0);
-        const totalEgresosCarro = gastosCarro + cuotaCarro;
+        const resumenCarro = resumirMovimientosCarro(transactions);
+        const producidoTotal = resumenCarro.ingresos;
+        const totalEgresosCarro = egresosResumenCarro(resumenCarro);
         const profitCarro = producidoTotal - totalEgresosCarro;
         const isProfit = profitCarro >= 0;
         const profitColor = isProfit ? "#7DEBC0" : "#FF9DAD";
@@ -3510,7 +3518,7 @@
                   <i data-lucide="car" class="w-3.5 h-3.5" style="color:${profitColor}"></i>
                   <span class="text-[10px] font-bold uppercase tracking-widest" style="color:${profitColor}">Negocio del Carro</span>
                 </div>
-                <span class="text-[9px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,0.42)">Histórico · ${movimientosCarro.length} registros</span>
+                <span class="text-[9px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,0.42)">Histórico · ${resumenCarro.cantidad} registros</span>
               </div>
 
               <!-- Barra Ingresos -->
@@ -3636,12 +3644,12 @@
         lucide.createIcons();
       }
 
-      let movimientosCategoriasEspeciales = null;
+      let movimientosFiltroEspecial = null;
       let movimientosContextoLabel = "";
 
       function prepararMovimientosFiltrados(
         tipo = "",
-        categorias = [],
+        filtro = [],
         label = "",
         todosMeses = false,
       ) {
@@ -3653,7 +3661,11 @@
         if (tipoEl) tipoEl.value = tipo;
         if (cuentaEl) cuentaEl.value = "";
         if (categoriaEl) categoriaEl.value = "";
-        movimientosCategoriasEspeciales = categorias.length ? [...categorias] : null;
+        movimientosFiltroEspecial = typeof filtro === "function"
+          ? filtro
+          : filtro.length
+            ? (t) => filtro.includes(normalizarCategoriaNombre(t.categoria || ""))
+            : null;
         movimientosContextoLabel = label;
         showTab("movimientos");
         renderMovimientos();
@@ -3688,7 +3700,7 @@
         if (seccion === "ingresos") {
           prepararMovimientosFiltrados(
             "ingreso",
-            ["Producido Carro"],
+            (t) => rubroMovimientoCarro(t) === "ingresos",
             "Ingresos históricos del carro",
             true,
           );
@@ -3697,7 +3709,7 @@
         if (seccion === "gastos") {
           prepararMovimientosFiltrados(
             "gasto",
-            ["Gastos del Carro", "Cuota de Vehiculo"],
+            (t) => t.tipo === "gasto" && rubroMovimientoCarro(t) !== null,
             "Gastos históricos del carro",
             true,
           );
@@ -3705,7 +3717,7 @@
         }
         prepararMovimientosFiltrados(
           "",
-          ["Producido Carro", "Gastos del Carro", "Cuota de Vehiculo"],
+          (t) => rubroMovimientoCarro(t) !== null,
           "Histórico completo del carro",
           true,
         );
@@ -3790,12 +3802,8 @@
           displayed = displayed.filter(
             (t) => normalizarCategoriaNombre(t.categoria || "") === filterCategoria,
           );
-        else if (movimientosCategoriasEspeciales)
-          displayed = displayed.filter((t) =>
-            movimientosCategoriasEspeciales.includes(
-              normalizarCategoriaNombre(t.categoria || ""),
-            ),
-          );
+        else if (movimientosFiltroEspecial)
+          displayed = displayed.filter(movimientosFiltroEspecial);
 
         const contextoEl = document.getElementById("movimientos-contexto");
         if (contextoEl) {
@@ -4875,7 +4883,7 @@
       }
 
       function limpiarFiltros() {
-        movimientosCategoriasEspeciales = null;
+        movimientosFiltroEspecial = null;
         movimientosContextoLabel = "";
         document.getElementById("filter-tipo").value = "";
         document.getElementById("filter-cuenta").value = "";
@@ -4884,7 +4892,7 @@
       }
 
       function aplicarFiltroMovimientosManual() {
-        movimientosCategoriasEspeciales = null;
+        movimientosFiltroEspecial = null;
         movimientosContextoLabel = "";
         collapseMovimientosAndRender();
       }
@@ -5183,23 +5191,20 @@
         rows.push([]);
 
         rows.push(["SECCION", "INGRESOS MENSUALES DEL CARRO"]);
-        rows.push(["Mes", "Ingresos Producidos", "Gastos del Carro", "Cuota Vehiculo", "Egresos Totales", "Profit del Carro", "Cantidad Movimientos"]);
+        rows.push(["Mes", "Ingresos Producidos", "Gastos del Carro", "Cuota Vehiculo", "Egresos Totales", "Profit del Carro", "Cantidad Movimientos", "Gasolina"]);
         const resumenCarro = {};
         transactions.forEach((t) => {
-          if (!["Producido Carro", "Gastos del Carro", "Cuota de Vehiculo"].includes(t.categoria)) return;
+          const rubro = rubroMovimientoCarro(t);
+          if (!rubro) return;
           const key = String(t.fecha || "").slice(0, 7);
           if (!/^\d{4}-\d{2}$/.test(key)) return;
-          if (!resumenCarro[key]) resumenCarro[key] = { ingresos: 0, gastos: 0, cuota: 0, cantidad: 0 };
-          const monto = Number(t.monto) || 0;
-          if (t.tipo === "ingreso" && t.categoria === "Producido Carro") resumenCarro[key].ingresos += monto;
-          if (t.tipo === "gasto" && t.categoria === "Gastos del Carro") resumenCarro[key].gastos += monto;
-          if (t.tipo === "gasto" && t.categoria === "Cuota de Vehiculo") resumenCarro[key].cuota += monto;
-          resumenCarro[key].cantidad += 1;
+          if (!resumenCarro[key]) resumenCarro[key] = resumenVacioCarro();
+          acumularMovimientoCarro(resumenCarro[key], rubro, t.monto);
         });
         Object.keys(resumenCarro).sort().forEach((key) => {
           const item = resumenCarro[key];
-          const egresos = item.gastos + item.cuota;
-          rows.push([key, item.ingresos, item.gastos, item.cuota, egresos, item.ingresos - egresos, item.cantidad]);
+          const egresos = egresosResumenCarro(item);
+          rows.push([key, item.ingresos, item.gastos, item.cuota, egresos, item.ingresos - egresos, item.cantidad, item.gasolina]);
         });
         rows.push([]);
 
@@ -5363,12 +5368,8 @@
             (t) =>
               normalizarCategoriaNombre(t.categoria || "") === filterCategoria,
           );
-        else if (movimientosCategoriasEspeciales)
-          displayed = displayed.filter((t) =>
-            movimientosCategoriasEspeciales.includes(
-              normalizarCategoriaNombre(t.categoria || ""),
-            ),
-          );
+        else if (movimientosFiltroEspecial)
+          displayed = displayed.filter(movimientosFiltroEspecial);
         const sorted = [...displayed].sort((a, b) =>
           ((b.fecha || "") + (b.hora || "")).localeCompare(
             (a.fecha || "") + (a.hora || ""),
