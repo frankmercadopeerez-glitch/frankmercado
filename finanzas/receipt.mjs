@@ -38,7 +38,7 @@ function timestamps(lines) {
 
 // Parse text in order: a receipt often prints several labels on one line,
 // or puts "Cuánto", the currency and the number on three separate lines.
-function amountFrom(lines, bank) {
+function amountFrom(lines, bank, invoice) {
   const amounts = new Map()
   const labels = /\b(sub\s*total|total (?:iva|impuestos?|descuentos?|articulos?|items?|productos?|ahorro|unidades|propina)\b(?! incluido)|iva(?! incluido)|impuestos?|cambio|descuentos?|saldo|vuelt[oa]s?|devuelta|efectivo|recibido en efectivo|propina|comision|costo del envio|ahorro|total a pagar|neto a pagar|valor a pagar|total pagado|total neto|gran total|total factura|total venta|total de la compra|valor total|a pagar|total|cuanto|monto|importe|valor (?:del envio|enviado|recibido|pagado|de la transferencia|de la compra|de la transaccion)|valor)\b/g
   let pending = 0
@@ -48,13 +48,22 @@ function amountFrom(lines, bank) {
       .replace(/(?<=\d)[.,]\s+(?=\d{2,3}\b)/g, s=>s.trim())
       .replace(/(?<![a-z])(?=[\doli.,]*\d)[\doli][\doli.,]*(?![a-z])/g,
         n=>n.replace(/o/g,'0').replace(/[il]/g,'1'))
-    const parts = line.split(labels)
+    // Counts, taxes, sub-totals and tender are not prices to pay.
+    const parts = line
+      .replace(/\btotal\s+\d+\s+(?:items?|productos?|articulos?)\b/g,'total')
+      .replace(/\b(?:vlr|vr)\.?\s+(?=total|a pagar|neto)/g,'valor ')
+      .replace(/\btotal\s+(?:de\s+)?(?:los\s+)?(?:articulos?|items?|productos?|unidades|lineas|cantidad|puntos|bolsas|descuentos?|ahorros?|cambio|recibido|efectivo|exent[oa]|gravado|sin iva|sin impuestos?|antes de impuestos?)\b/g,'subtotal')
+      .replace(/\b(?:valor|monto|importe)\s+(?:del?\s+)?(?:iva|impuestos?|descuento|cambio|recibido)\b/g,'subtotal')
+      .replace(/\b(?:valor total a pagar|total a cancelar|total a cobrar|total final|valor neto a pagar|neto a cancelar|total con impuestos|importe a pagar)\b/g,'total a pagar')
+      .replace(/\b(?:total de la factura|total de venta|valor neto|valor factura|total cop)\b/g,'total')
+      .split(labels)
     let score = pending
     pending = 0
     for (let i=0; i<parts.length; i+=2) {
       const label = parts[i-1]
       if (label) {
-        if (/^(total a pagar|neto a pagar|valor a pagar|total pagado|total neto|a pagar)$/.test(label)) score=12
+        if (/^(total a pagar|neto a pagar|valor a pagar|total neto|a pagar)$/.test(label)) score=12
+        else if (label==='total pagado') score=9
         else if (/^(total|valor total|gran total|total factura|total venta|total de la compra|cuanto|monto|importe|valor .+)$/.test(label)) score=10
         else score=label==='valor'?6:-1
       }
@@ -71,8 +80,10 @@ function amountFrom(lines, bank) {
       for (const match of numbers) {
         const money = /\$\s*$|\bcop\s*$/.test(part.slice(0,match.index)) || /^\s*cop\b/.test(part.slice(match.index+match[0].length))
         const standalone = bank && /^[\s\d.,+-]+$/.test(part) && /[.,]\d{3}/.test(part)
+        if (invoice && score<6) continue
         if (!score && !money && !standalone) continue
         if (currency && !money && numbers.length>1) continue
+        if (invoice && /^\s*%/.test(part.slice(match.index+match[0].length))) continue
         const amount = Math.round(Number(match[1].replace(/\D/g,''))+Number('0.'+(match[2]||'0')))
         if (!amount || amount>9999999999999 || (!money && /^3\d{9}$/.test(String(amount)))) continue
         const rank = score || (money?4:2)
@@ -102,15 +113,66 @@ function contact(lines, incoming) {
   return ''
 }
 
-function purchase(lines) {
-  for (const line of lines.slice(0,6)) {
-    const shop = line.replace(/^(?:comercio|establecimiento|raz[oó]n social)\s*:\s*/i,'')
-      .split(/\s+(?:nit|factura|tel[eé]fono|tel\.|caja)\b/i)[0].trim()
-    if (shop.length>55 || !/\p{L}{2}/u.test(shop) || /\d{3}|\$|[<>@]/.test(shop)) continue
-    if (/\b(?:total|subtotal|iva|valor|monto|pagar|efectivo|cambio|vuelto|descuento|tarjeta|recibo|venta|factura|documento|electronica|pos|tiquete|nit|caja|fecha|hora|cliente|comprador|cajero|direccion|calle|carrera|tel|telefono|cant|descripcion|precio|bienvenido|gracias)\b/.test(plain(shop))) continue
-    return 'Compra en '+shop
+// Item rows contribute to the title, never to the amount. A column named
+// "Vlr. total" is not the total of the invoice.
+const tableHeader = /\b(?:descripcion|detalle|articulos?|productos?|codigo|cant(?:idad)?|precio unitario|vr unit|vlr unit)\b/
+const summary = /^(?:sub[\s-]*total|total(?:\b|(?=\d))|gran total|a pagar|neto\b|importe\b|monto\b|(?:valor|vlr|vr)\.? (?:total|neto|a pagar|pagado|de la compra)|iva\b|impuestos?|base gravable|efectivo|forma de pago|medio de pago|recibido\b|cambio\b|vuelt[oa]|tarjeta\b|pago con)/
+const metadata = /\b(?:nit|rut|tel|telefono|celular|correo|direccion|calle|cra|carrera|avenida|local|punto de venta|sucursal|sede|caja|cajero|cajera|atendido|vendedor|turno|mesa|pedido|orden|factura|documento|venta|recibo|tiquete|pos|cufe|cude|dian|resolucion|autorizacion|fecha|hora|cliente|adquiriente|adquirente|consumidor|comprador|cedula|identificacion|ref|referencia|puntos|descuento|descuentos|dcto|ahorro|propina|servicio sugerido|bienvenido|gracias|www|nequi|saldo|impuesto|forma de pago|medio de pago)\b/
+const priceSuffix = /(?:^|\s|\$)(?:COP\s*)?\$?\s*(?:\d{1,3}(?:[., ]\d{3})+|\d{3,})(?:[.,]\d{1,2})?\s*(?:COP|[A-Z*])?$/i
+
+function itemName(row) {
+  const name = row
+    .replace(/^[\s#*.-]*(?:\d+(?:[.,]\d+)?\s*(?:x|und?s?|unid|kg|uds?|u)?\s+)+/i,'')
+    .replace(/\s+(?:(?:x|und?s?|unid|kg|uds?|u)\s+)?(?:\$|COP\b|\d).*$/i,'')
+    .replace(/^[^\p{L}]+|[^\p{L}\d]+$/gu,'').trim()
+  if (!/^\p{L}[\p{L}\d .&'’-]+$/u.test(name) || !/\p{L}{2}/u.test(name) ||
+      metadata.test(plain(name)) || tableHeader.test(plain(name)) || summary.test(plain(name))) return ''
+  const short = name.split(' ').slice(0,3).join(' ').slice(0,23).trim()
+  return short[0].toUpperCase() + short.slice(1).toLowerCase()
+}
+
+function purchase(lines, normalized) {
+  let shop = '', inTable = false, end = false
+  const products = new Set()
+  const paymentLines = []
+  for (const [i,line] of lines.entries()) {
+    const key = normalized[i].replace(/^[^a-z0-9]+/,'').replace(/\bt\s*[o0]\s*t\s*a\s*[l1i]\b/g,'total')
+    if (tableHeader.test(key) && !summary.test(key) && !priceSuffix.test(line)) {
+      inTable = true
+      continue
+    }
+    // A standalone "Total" may be the last heading over the first product.
+    if (/^total\s*:?\s*$/.test(key) && /[a-z]{2}/.test((normalized[i+1]||'').replace(/\bcop\b/g,''))) continue
+    if (summary.test(key) && (!/^iva\b/.test(key) || /\btotal\b/.test(key))) end = true
+    if (end) {
+      paymentLines.push(normalized[i])
+      continue
+    }
+    if (/^iva\b/.test(key)) continue
+    const vendor = line.replace(/^(?:comercio|establecimiento|raz[oó]n social)\s*:\s*/i,'')
+      .split(/\s+(?:nit|factura|tel[eé]fono|tel\.|caja)\b/i)[0]
+      .replace(/\s+S\.?A\.?S\.?$/i,'').trim()
+    const vendorKey = plain(vendor)
+    if (/\b(?:cliente|comprador|adquirente|nombre|cajero|vendedor|telefono|direccion)\s*:?\s*$/.test(normalized[i-1]||'')) continue
+    if (!shop && !inTable && !products.size && i<7 &&
+        vendor.length<=50 && /\p{L}{2}/u.test(vendor) && !/\d{3}|\$|[<>@:/]/.test(vendor) &&
+        !metadata.test(vendorKey) && !/\b(?:valor|precio|monto|pagar|total|electronic[ao]|original|copia|regimen|responsable|vencimiento|comprobante|pago|transferencia|unidades|items|cantidad)\b/.test(vendorKey)) {
+      shop = vendor
+      continue
+    }
+    if (metadata.test(key) || /[%@:\/]|(?:\d[-.]){2}\d/.test(line)) continue
+    const price = line.match(priceSuffix)
+    if (!price && !(inTable && priceSuffix.test(lines[i+1]||''))) continue
+    const name = itemName(price ? line.slice(0,price.index) : line)
+    if (name) { products.add(name); inTable = true }
   }
-  return 'Compra'
+  const [first,second] = products
+  const groceries = [...products].filter(name=>/\b(?:arroz|leche|pan|huevos?|cafe|queso|mantequilla|pollo|carne|tomate|papa|azucar|yogur|pasta|harina|frijol|frijoles|agua|jugo|galletas)\b/.test(plain(name))).length>=2
+  const title = products.size>2 ? first+', '+second+' y más' :
+    second ? first+' y '+second : first
+  if (!title) return {detail:shop?'Compra en '+shop:'Compra',paymentLines}
+  const detail = title+(shop?' · '+shop:'')
+  return {detail:detail.length<=78?detail:title,paymentLines,groceries,hasItems:true}
 }
 
 export function parseReceipt(raw) {
@@ -118,25 +180,30 @@ export function parseReceipt(raw) {
   const normalized = lines.map(plain)
   const text = normalized.join('\n')
   const nequi = /\bne[qg]u[i1l!](?![a-z])/.test(text)
-  const bill = /factura|sub\s*total|\biva\b|total a pagar|nit\b|tiquete|recibo de caja/.test(text)
+  const bill = /factura|sub\s*total|\biva\b|total a pagar|\bnit\b|tiquete|recibo de caja|\btotal\s*[:$\d]|\b(?:vlr|valor) (?:a pagar|total)\b/.test(text)
   const internal = /entre (mis|tus) cuentas|cuenta propia|a tu otra cuenta/.test(text)
   const income = /\b(recibiste|dinero recibido|transferencia recibida|te envio|te enviaron|pago recibido|recibido de|te consignaron|has recibido)\b/.test(text)
   const sent = /\b(enviaste|pagaste|pago realizado|envio exitoso|envio realizado|transferencia enviada|has enviado)\b/.test(text)
-  const bank = internal || income || sent || /\btransferencia\b/.test(text) || (nequi && !bill) || (/\bcuanto\b/.test(text) && /\b(para|referencia|llave)\b/.test(text))
+  const bank = internal || (nequi && (income || sent) && /\b(?:cuanto|envio exitoso|recibiste|enviaste)\b/.test(text)) ||
+    (!bill && (income || sent || nequi || /\btransferencia\b/.test(text) || (/\bcuanto\b/.test(text) && /\b(para|referencia|llave)\b/.test(text))))
   const from = bank ? contact(lines,true) : ''
   const to = bank ? contact(lines,false) : ''
-  const incoming = income || (!sent && from && !to)
+  const incoming = bank && (income || (!sent && from && !to))
   const outgoing = sent || (!income && to && !from)
-  const type = internal?'transferencia':incoming&&!outgoing?'ingreso':!incoming&&(outgoing||bill&&!bank)?'gasto':''
+  const invoice = !bank ? purchase(lines,normalized) : null
+  const isPurchase = !bank && (bill || invoice.hasItems || invoice.paymentLines.length>0)
+  const type = internal?'transferencia':incoming&&!outgoing?'ingreso':!incoming&&(outgoing||isPurchase)?'gasto':''
   const category = type==='ingreso'?'Otros ingresos':internal?'Transferencia interna':
     /supermercado|restaurante|panaderia|alimentacion|\bexito\b|\bd1\b|\bara\b/.test(text)?'Alimentación':
     /farmacia|drogueria|farmatodo/.test(text)?'Salud':
-    /gasolina|combustible|galones/.test(text)?'Gasolina':bill?'Compras':'Otros gastos'
-  const money = /\b(?:usd|eur|mxn)\b/.test(text)?{amount:null,choices:[]} : amountFrom(normalized,bank)
+    /gasolina|combustible|galones/.test(text)?'Gasolina':
+    invoice?.groceries?'Alimentación':isPurchase?'Compras':'Otros gastos'
+  const money = /\b(?:usd|eur|mxn)\b/.test(text) ? {amount:null,choices:[]} :
+    amountFrom(isPurchase ? invoice.paymentLines : normalized,bank,isPurchase)
   const detail = internal?'Transferencia entre cuentas':
-    !bank?(bill||money.amount?purchase(lines):''):
+    !bank?(isPurchase||money.amount?invoice.detail:''):
     incoming&&from?'Transferencia de '+from:outgoing&&to?'Transferencia a '+to:
     nequi?'Transferencia por Nequi':'Transferencia'
-  return {type,...money,...timestamps(normalized),nequi,category,detail,
+  return {type,isPurchase,...money,...timestamps(normalized),nequi,category,detail,
     failed:/\b(fallid[ao]|rechazad[ao]|en proceso|no exitos[ao]|pendiente de confirmacion|transaccion pendiente|envio pendiente|transferencia pendiente|cancelada)\b/.test(text)}
 }

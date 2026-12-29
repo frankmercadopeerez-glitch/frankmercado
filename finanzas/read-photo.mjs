@@ -41,7 +41,9 @@ export async function readPhoto(file,progress){
     await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT})
     const second=parseReceipt((await worker.recognize(canvas)).data.text)
     if(second.failed || !result.detail)return second
-    return {...result,amount:second.amount,choices:second.choices,
+    // Do not let a sparse pass with only a detached item price override an invoice.
+    const useAmount = !result.isPurchase || second.isPurchase
+    return {...result,amount:useAmount?second.amount:null,choices:useAmount?second.choices:[],
       date:result.date||second.date,time:result.time||second.time}
   }finally{await worker.terminate()}
 }

@@ -44,3 +44,43 @@ test('Comercio y fecha de compra, no de vencimiento',()=>{
   assert.equal(r.time,'11:30')
   assert.equal(read('Factura\n31/02/2026\nTOTAL 24.500').date,'')
 })
+
+test('Factura con productos, unidades, IVA y vuelto: solo el importe final',()=>{
+  const r=read(['Tiendas Caribe S.A.S.','NIT 900999123','Factura de venta 123',
+    'Fecha: 29/12/2026 14:35','Cant. Descripción Valor unitario Valor total',
+    '2 ARROZ 1 kg 5.000 10.000','LECHE $ 6.500','1 x HUEVOS $ 12.300',
+    'Subtotal $28.800','Descuento $1.000','TOTAL A PAGAR $27.800',
+    'Total de productos: 4','Total IVA $1.480','Efectivo $50.000','Cambio $22.200'].join('\n'))
+  assert.equal(r.amount,27800)
+  assert.equal(r.type,'gasto')
+  assert.equal(r.category,'Alimentación')
+  assert.equal(r.detail,'Arroz, Leche y más · Tiendas Caribe')
+  assert.equal(r.date,'2026-12-29')
+  assert.equal(r.time,'14:35')
+})
+
+test('Factura pagada por Nequi no es una transferencia ni un ingreso',()=>{
+  const r=read('Farmatodo\nFactura de venta 45\nJabón líquido $ 12.300\nCrema $ 7.500\nTOTAL $19.800\nPago recibido por transferencia Nequi')
+  assert.equal(r.detail,'Jabón líquido y Crema · Farmatodo')
+  assert.equal(r.type,'gasto')
+  assert.equal(r.category,'Salud')
+  assert.equal(r.nequi,true)
+  assert.equal(r.amount,19800)
+})
+
+test('No usar precios por unidad, columnas, cantidades o efectivo como total',()=>{
+  for (const body of [
+    'Arroz $ 4.000\nHuevos 5.600\nIVA $1.000',
+    'Cant Descripción Valor total\n2   Queso    $ 22.000\nTotal de artículos 2',
+    'Total\nLeche $ 4.000\nPan $ 2.000\nSubtotal $ 6.000',
+    'Total productos 3\nTOTAL SIN IMPUESTOS $18.000\nEfectivo $50.000\nVuelto 25.000',
+  ]) assert.equal(read('Factura de venta\n'+body).amount,null,body)
+  assert.equal(read('Factura\nTOTAL $36.000\nTotal pagado $50.000\nVueltas $14.000').amount,36000)
+})
+
+test('Productos con código, nombres repetidos y valores en otra línea',()=>{
+  const r=read('Factura\nProductos\n770812356 ARROZ\n1 x 10.000 $ 10.000\nARROZ $ 10.000\nLECHE\n1 x 2.500 $ 2.500\nTOTAL\nCOP 22.500')
+  assert.equal(r.detail,'Arroz y Leche')
+  assert.equal(r.amount,22500)
+  assert.equal(read('Factura\nIVA 19%\nCant Descripción Total\nLeche 3000\nPan 4000\nTotal 7000').detail,'Leche y Pan')
+})
