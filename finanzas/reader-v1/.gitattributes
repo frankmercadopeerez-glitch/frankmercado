@@ -1,0 +1,3 @@
+*.js binary
+*.gz binary
+*.txt -text
