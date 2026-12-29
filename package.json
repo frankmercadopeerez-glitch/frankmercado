@@ -4,10 +4,14 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@tesseract.js-data/spa": "1.0.0",
     "firebase-admin": "^13.0.0",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2",
     "web-push": "^3.6.7"
   },
   "scripts": {
+    "postinstall": "node scripts/prepare-finanzas-reader.cjs",
     "test:payment-reminders": "node test/payment-reminders.test.cjs",
     "generate:vapid": "node scripts/generate-vapid-keys.cjs"
   }

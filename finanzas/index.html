@@ -781,6 +781,26 @@
         #top-header { background: #080d18; }
         .glass-card, .kpi-card { background: #111827; }
       }
+      #tx-scan {
+        padding: 14px; border: 1px solid rgba(245,188,69,.28);
+        border-radius: 15px; background: rgba(245,188,69,.055); font-size: 13px;
+      }
+      #tx-scan [hidden] { display: none !important; }
+      #tx-scan .scan-options {
+        display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+        gap: 8px; margin: 10px 0;
+      }
+      #tx-scan button {
+        display: flex; justify-content: center; align-items: center; gap: 6px;
+        min-height: 44px; border-radius: 10px; border: 1px solid rgba(245,188,69,.32);
+        color: var(--accent); font-weight: 600; overflow-wrap: anywhere;
+      }
+      #tx-scan button:hover { background: rgba(245,188,69,.1); }
+      #tx-scan button:disabled { opacity: .5; }
+      #tx-scan svg { width: 17px; height: 17px; }
+      #scan-status { font-size: 12px; line-height: 1.5; color: #c4cbdd; }
+      #scan-review { display:flex; gap:8px; align-items:center; margin-top: 10px; }
+      #scan-reviewed { width: 18px; height: 18px; accent-color:var(--accent); }
     </style>
   </head>
   <body class="antialiased min-h-screen">
@@ -1498,6 +1518,20 @@
                 <h2 class="text-sm font-semibold" style="color: var(--text)">Nuevo Registro</h2>
               </div>
               <form id="tx-form" class="space-y-4">
+                <section id="tx-scan">
+                  <strong>Factura o comprobante de Nequi</strong>
+                  <div class="scan-options">
+                    <button type="button"><i data-lucide="camera"></i>Tomar foto</button>
+                    <input hidden type="file" accept="image/*" capture="environment" />
+                    <button type="button"><i data-lucide="image-plus"></i>Subir imagen</button>
+                    <input hidden type="file" accept="image/*" />
+                  </div>
+                  <p id="scan-status" role="status">La foto se lee en tu dispositivo. Revisa los datos antes de guardar.</p>
+                  <div id="scan-choices" class="scan-options" hidden></div>
+                  <label hidden id="scan-review">
+                    <input type="checkbox" id="scan-reviewed" /> Revisé los datos del movimiento
+                  </label>
+                </section>
                 <div>
                   <label
                     class="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wide"
@@ -2994,14 +3028,14 @@
       // ── PWA: registrar Service Worker ─────────────────────
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
-          const swReloadKey = "finanzas-frank-push-v8";
+          const swReloadKey = "finanzas-frank-scan-v9";
           navigator.serviceWorker.addEventListener("controllerchange", () => {
             if (sessionStorage.getItem(swReloadKey)) return;
             sessionStorage.setItem(swReloadKey, "1");
             window.location.reload();
           });
           navigator.serviceWorker
-            .register("/finanzas/sw.js?build=push-v8", {
+            .register("/finanzas/sw.js?build=scan-v9", {
               scope: "/finanzas/",
               updateViaCache: "none",
             })
@@ -4711,6 +4745,8 @@
       function editTransaction(id) {
         const tx = transactions.find((t) => t.id === id);
         if (!tx) return;
+        document.getElementById("tx-form").reset();
+        document.getElementById("tx-scan").hidden = true;
         editandoId = id;
         document.getElementById("tx-fecha").value = tx.fecha || todayStr;
         document.getElementById("tx-hora").value = tx.hora || "";
@@ -4763,6 +4799,16 @@
         .addEventListener("submit", async (e) => {
           e.preventDefault();
           const tipo = document.getElementById("tx-tipo").value;
+          if (e.target.dataset.reading) return;
+          if (document.getElementById("scan-reviewed").required) {
+            if (!tipo) return showToast("Selecciona ingreso, gasto o mover");
+            if (!document.getElementById("scan-reviewed").checked) return;
+            if (tipo === "transferencia") {
+              const destino = document.getElementById("tx-destino").value;
+              if (!destino || destino === document.getElementById("tx-cuenta").value)
+                return showToast("Elige una cuenta de destino diferente");
+            }
+          }
           const monto = getMontoValue();
           if (!monto || monto <= 0) return;
           const cuenta = document.getElementById("tx-cuenta").value;
@@ -6286,5 +6332,6 @@
       lucide.createIcons();
 
     </script>
+    <script type="module" src="/finanzas/photo-form.mjs"></script>
   </body>
 </html>
