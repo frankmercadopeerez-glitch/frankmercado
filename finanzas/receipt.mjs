@@ -3,7 +3,22 @@ const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
 const months = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
 const pad = n => String(n).padStart(2, '0')
 
-function timestamps(lines) {
+// Olímpica prints YY/MM/DD in the POS issue header. Use the matching
+// transaction stamp, if present, to disambiguate an alternate DD/MM/YY slip.
+function issueDateParts(a,c,label,lines,olimpica) {
+  if (a.length===4) return [a,c]
+  if (c.length===4) return [c,a]
+  const pos = olimpica && /\b(?:fecha\s+(?:de\s+)?exp[a-z]*cion|expedicion)\b/.test(label)
+  if (a.length===2 && (pos || /\bexpedicion\b/.test(label))) {
+    const printed = (day,year) => lines.some(line =>
+      line.includes(day+'/20'+year) && /\b\d{1,2}[:. ]\d{2}\b/.test(line))
+    if (printed(c,a) || (pos && !printed(a,c))) return ['20'+a,c]
+  }
+  return ['20'+c,a]
+}
+
+function timestamps(lines,shop) {
+  const olimpica=shop==='Olímpica'
   const normalized = lines.join('\n')
     .replace(/\b(\d{1,2})[\s/-]+(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?,?[\s/-]+(?:de[l]?\s+)?(\d{4})\b/g,
       (_,d,m,y) => d+'/'+(months.indexOf(m)+1)+'/'+y)
@@ -25,13 +40,7 @@ function timestamps(lines) {
     const m = line.match(/\b(\d{4}|\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/)
     if (m) {
       const [,a,b,c] = m
-      let [y,d] = a.length===4 ? [a,c] : [c.length===2?'20'+c:c,a]
-      // Resolve ambiguous YY/MM/DD only with independent evidence from the print timestamp.
-      if (a.length===2 && c.length===2 && /expedicion/.test(label) &&
-          lines.some(other=>other.includes(c+'/20'+a) && /\d{1,2}[: ]\d{2}\b/.test(other))) {
-        y='20'+a
-        d=c
-      }
+      const [y,d] = issueDateParts(a,c,label,lines,olimpica)
       if (!secondary && /\d{1,2}:\d{2}/.test(line)) score+=3
       const iso = y+'-'+pad(b)+'-'+pad(d)
       const parsed = new Date(iso+'T12:00Z')
@@ -42,6 +51,8 @@ function timestamps(lines) {
     }
     if (i>0 && /\d{1,4}[./-]\d{1,2}[./-]\d{2,4}\b/.test(normalized[i-1])) score += 5
     const t = line.match(/\b([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?::\d\d)?(?:\s*([ap])\.?\s*m\b)?/)
+    // Product and payment references on POS rolls can look like clock times.
+    if (olimpica && !m && !/\bhora\b/.test(label) && !/^\d{1,2}:\d{2}\b/.test(line)) continue
     if (t && score>bestTime) {
       const hour = t[3] && +t[1]<=12 ? +t[1]%12+(t[3]==='p'?12:0) : +t[1]
       time=pad(hour)+':'+t[2]
@@ -52,7 +63,7 @@ function timestamps(lines) {
   // Only recover the time if the day and year match the selected purchase.
   if (date) {
     for(const line of lines) {
-      const stamp=line.match(/^[a-z0-9]{3}\/(\d{2})\/(20\d\d)\s+([01]\d|2[0-3])[: ]([0-5]\d)\b/)
+      const stamp=line.match(/^[a-z0-9]{3}\/(\d{2})\/(20\d\d)\s+([01]\d|2[0-3])[:. ]([0-5]\d)\b/)
       if(stamp && stamp[1]===date.slice(-2) && stamp[2]===date.slice(0,4)) time=stamp[3]+':'+stamp[4]
     }
   }
@@ -363,6 +374,6 @@ export function parseReceipt(raw) {
     !bank?(isPurchase||money.amount?purchaseDetail:''):
     incoming&&from?'Transferencia de '+from:outgoing&&to?'Transferencia a '+to:
     nequi?'Transferencia por Nequi':'Transferencia'
-  return {type,isPurchase,...money,...timestamps(normalized),nequi,category,detail,
+  return {type,isPurchase,...money,...timestamps(normalized,store?.shop),nequi,category,detail,
     failed:/\b(fallid[ao]|rechazad[ao]|en proceso|no exitos[ao]|pendiente de confirmacion|transaccion pendiente|envio pendiente|transferencia pendiente|cancelada)\b/.test(text)}
 }

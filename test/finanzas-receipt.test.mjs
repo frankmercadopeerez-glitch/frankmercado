@@ -165,3 +165,33 @@ test('Tiendas conocidas: dos totales a pagar distintos requieren confirmación',
     assert.deepEqual(r.choices,[30000,25000])
   }
 })
+
+test('Olímpica: fecha de caja AA/MM/DD aun sin pie o con el encabezado dañado por OCR',()=>{
+  const long=read(['OLIMPICA S.A.','FECHA DE EXPEDICION 26/04/02','2281502 GALLETA TOSH MIEL',
+    '2200440 CAFE JUAN VALDEZ','1116196 ATUN VAN CAMPS','Insti:0609 RM Mastercard DB',
+    'x*SUBTOTAL/TOTAL ---> $ 1.068.290','TOTAL ARTICULOS VENDIDOS < 73'].join('\n'))
+  assert.equal(long.date,'2026-04-02')
+  assert.equal(long.time,'')
+  assert.equal(long.detail,'Galleta, café y más · Olímpica')
+  assert.equal(long.amount,1068290)
+
+  const full=read(['OLIMPICA S.A.','FECHA DE ExProrcion 26/03/14','2318625 ATUN LON/AG',
+    '2146350 AVENA COLANTA','2299068 PAN TAJ BCO','AXSUBTOTAL/TOTAL - $ 131.330',
+    'EFECTIVO 150.000','Fecha de proceso: Har 14/2026 13:11','Mz0/14/2026 13.09'].join('\n'))
+  assert.equal(full.date,'2026-03-14')
+  assert.equal(full.time,'13:09')
+  assert.equal(full.detail,'Atún, avena y más · Olímpica')
+  assert.equal(full.amount,131330)
+})
+
+test('Solo interpretar la fecha corta de expedición del formato POS de Olímpica como AA/MM/DD',()=>{
+  const pos=header=>read('Olímpica S.A.\n'+header+'\nTotal 10.000').date
+  assert.equal(pos('Fecha de expedición:\n25/06/13'),'2025-06-13')
+  assert.equal(pos('Fecha de expedición 02/04/2026'),'2026-04-02')
+  assert.equal(pos('Fecha de expedición 2026-04-02'),'2026-04-02')
+  assert.equal(pos('Fecha de expedición 26/02/31'),'')
+  assert.equal(pos('Fecha de expedición 14/03/26\nMar/14/2026 13:09'),'2026-03-14')
+  assert.equal(pos('Fecha compra: 14/03/26'),'2026-03-14')
+  assert.equal(read('D1 SAS\nFecha de expedición 14/03/26\nTotal 7.800').date,'2026-03-14')
+  assert.equal(read('Nequi\nEnviaste a Ana\nCuánto $30.000\nCuándo 02/04/26 13:21').date,'2026-04-02')
+})
