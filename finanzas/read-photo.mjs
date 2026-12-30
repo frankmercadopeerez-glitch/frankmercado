@@ -33,20 +33,7 @@ function enhance(canvas, radius=21, threshold=12, gain=9) {
   ctx.putImageData(img,0,0)
 }
 
-export async function readPhoto(file,progress){
-  if(!file.size||file.size>22*1024*1024)throw Error('size')
-  const image=new Image()
-  const url=URL.createObjectURL(file)
-  try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
-  const canvas=document.createElement('canvas')
-  const longest=Math.max(image.width,image.height)
-  const scale=Math.min(2,2000/longest)
-  canvas.width=Math.round(image.width*scale)
-  canvas.height=Math.round(image.height*scale)
-  const ctx=canvas.getContext('2d')
-  ctx.fillStyle='white'
-  ctx.fillRect(0,0,canvas.width,canvas.height)
-  ctx.drawImage(image,0,0,canvas.width,canvas.height)
+function normalize(canvas,ctx){
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height)
   const data=pixels.data
   let sum=0
@@ -60,19 +47,75 @@ export async function readPhoto(file,progress){
   }
   if (uneven) enhance(canvas)
   else ctx.putImageData(pixels,0,0)
+  return uneven
+}
+
+// Read from the original bitmap, one strip at a time. The overlap keeps
+// lines at the seams intact; only the strip containing a line's centre owns it.
+async function longReceipt(image,worker,canvas,report){
+  const w=Math.min(1080,image.width*2)
+  const h=Math.round(image.height*w/image.width)
+  const count=Math.ceil(h/1640)
+  const lines=[]
+  canvas.width=w
+  for (let i=0;i<count;i++) {
+    const start=Math.round(h*i/count), end=Math.round(h*(i+1)/count)
+    const top=Math.max(0,start-100), bottom=Math.min(h,end+100)
+    canvas.height=bottom-top
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    ctx.fillStyle='white'
+    ctx.fillRect(0,0,w,canvas.height)
+    ctx.drawImage(image,0,-top,w,h)
+    normalize(canvas,ctx)
+    report(i+1,count)
+    const {data}=await worker.recognize(canvas,{},{text:true,blocks:true})
+    const rows=(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines))
+    if (!rows.length) {
+      if (data.text.trim()) lines.push(data.text.trim())
+      continue
+    }
+    for(const {bbox,text} of rows){
+      const centre=top+(bbox.y0+bbox.y1)/2
+      if(centre>=start && centre<end) lines.push(text.trim())
+    }
+  }
+  return parseReceipt(lines.join('\n'))
+}
+
+export async function readPhoto(file,progress){
+  if(!file.size||file.size>22*1024*1024)throw Error('size')
+  const image=new Image()
+  const url=URL.createObjectURL(file)
+  try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
+  const canvas=document.createElement('canvas')
+  const long=image.height>1000 && image.height>image.width*2
+  const longest=Math.max(image.width,image.height)
+  const scale=Math.min(2,2000/longest)
+  canvas.width=Math.round(image.width*scale)
+  canvas.height=Math.round(image.height*scale)
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  if (!long) ctx.drawImage(image,0,0,canvas.width,canvas.height)
+  const uneven=long ? false : normalize(canvas,ctx)
+  let phase="Leyendo foto…"
   const base=new URL('./reader-v1',import.meta.url).href
   const worker=await createWorker('spa',1,{
     workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,
-    logger:m=>{if(m.status==='recognizing text')progress('Leyendo foto… '+Math.round(m.progress*100)+' %')}
+    logger:m=>{if(m.status==='recognizing text')progress(phase+' '+Math.round(m.progress*100)+' %')}
   })
   try{
     await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_BLOCK})
+    if (long) return await longReceipt(image,worker,canvas,(part,total)=>{
+      phase='Leyendo parte '+part+' de '+total+'…'
+      progress(phase)
+    })
     const {data:{text}}=await worker.recognize(canvas)
     const result=parseReceipt(text)
     const discount = /\bdescuentos?\b/i.test(text)
     if (result.failed || result.discountVerified) return result
     if ((result.amount || result.choices.length) && !(uneven && discount)) return result
-    if (uneven && !dark && (result.isPurchase || discount || !result.detail)) {
+    if (uneven && (result.isPurchase || discount || !result.detail)) {
       // A tighter second pass improves segmentation of wide totals and card charges.
       progress('Verificando el total y los descuentos…')
       const footer=document.createElement('canvas')

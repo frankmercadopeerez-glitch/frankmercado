@@ -7,17 +7,30 @@ function timestamps(lines) {
   const normalized = lines.join('\n')
     .replace(/\b(\d{1,2})[\s/-]+(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?,?[\s/-]+(?:de[l]?\s+)?(\d{4})\b/g,
       (_,d,m,y) => d+'/'+(months.indexOf(m)+1)+'/'+y)
+    .replace(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?[\s/-]+(\d{1,2})[,/\s-]+(?:de[l]?\s+)?(\d{4})\b/g,
+      (_,m,d,y) => d+'/'+(months.indexOf(m)+1)+'/'+y)
     .split('\n')
   let date = '', time = '', bestDate = -1, bestTime = -1
   for (const [i,line] of normalized.entries()) {
-    const label = /\b(fecha|emision|cuando|hora|vencimiento|vence|expedicion)\b/.test(line) ? line : normalized[i-1] || ''
-    if (/\b(vence|vencimiento|vigencia)\b/.test(line) ||
-        (/\b(vence|vencimiento|vigencia)\b/.test(label) && !/\d/.test(label))) continue
+    const prior=normalized[i-1]||''
+    const label = /\b(fecha|emision|cuando|hora|vencimiento|vence|expedicion|elaboracion)\b/.test(line) ? line : prior
+    const admin=/\b(vence|vencimiento|vigencia|vigente hasta|resolucion|resol|autorizacion|rango autorizado)\b/
+    if (admin.test(line) || (admin.test(prior) && !/\d/.test(prior) && !/fecha/.test(line)) ||
+        (/vigente hasta/.test(prior) && /^\d{4}[-/]/.test(line))) continue
     let score = /fecha|emision|cuando|hora|expedicion/.test(label) ? 4 : 1
+    if (/validacion|proces[o]|impresion/.test(line)) score=2
+    if (/elaboracion|emision|expedicion/.test(line)) score=8
     const m = line.match(/\b(\d{4}|\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/)
     if (m) {
       const [,a,b,c] = m
-      const [y,d] = a.length===4 ? [a,c] : [c.length===2?'20'+c:c,a]
+      let [y,d] = a.length===4 ? [a,c] : [c.length===2?'20'+c:c,a]
+      // Resolve ambiguous YY/MM/DD only with independent evidence from the print timestamp.
+      if (a.length===2 && c.length===2 && /expedicion/.test(line) &&
+          lines.some(other=>other.includes(c+'/20'+a) && /\d{1,2}[: ]\d{2}\b/.test(other))) {
+        y='20'+a
+        d=c
+      }
+      if (/\d{1,2}:\d{2}/.test(line)) score+=3
       const iso = y+'-'+pad(b)+'-'+pad(d)
       const parsed = new Date(iso+'T12:00Z')
       if (+y>=2000 && +y<2100 && Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso)) {
@@ -31,6 +44,14 @@ function timestamps(lines) {
       const hour = t[3] && +t[1]<=12 ? +t[1]%12+(t[3]==='p'?12:0) : +t[1]
       time=pad(hour)+':'+t[2]
       bestTime=score
+    }
+  }
+  // Footer stamps on narrow receipts sometimes lose their time separator.
+  // Only recover the time if the day and year match the selected purchase.
+  if (date) {
+    for(const line of lines) {
+      const stamp=line.match(/^[a-z0-9]{3}\/(\d{2})\/(20\d\d)\s+([01]\d|2[0-3])[: ]([0-5]\d)\b/)
+      if(stamp && stamp[1]===date.slice(-2) && stamp[2]===date.slice(0,4)) time=stamp[3]+':'+stamp[4]
     }
   }
   return {date,time}
@@ -164,6 +185,60 @@ function itemName(row) {
   return short[0].toUpperCase() + short.slice(1).toLowerCase()
 }
 
+// Product codes are more reliable than right-aligned prices on multiline
+// supermarket receipts. Never use a cashier, address, or promo as a product.
+function storePurchase(lines) {
+  const text = plain(lines.join('\n'))
+  const shop = /\bkoba colombia\b|\btiendas d1\b|\bd1 s\.?a\.?s\b/.test(text) ? 'D1' :
+    /\b(?:puntos olimpica|olimpica s\.?a|supertiendas (?:y droguerias )?olimpica)\b/.test(text) ? 'Olímpica' :
+    /\b(?:grupo|almacenes) exito\b|\bexito s\.?a\b/.test(text) ? 'Éxito' : ''
+  if (!shop) return null
+  const names=new Set()
+  for (const row of lines) {
+    if (/sub\s*total\s*[:$/\d]|total (?:neto|nro|a pagar)|resumen de impuestos/i.test(row)) break
+    const match=row.match(/^[|•\s]*(\d{5,14})\s+(?:[-—]\s*)?(?:\d{1,3}\s*[.-]+\s*)?(\p{L}.*)/u)
+    if (!match) continue
+    const name=match[2].split(/\s+(?:\d|[$%]|UN\b|UND\b|IVA\b)/i)[0].trim()
+    if (/\b(?:facturacion|direccion|nombre|tel|fecha|efectivo|subtotal|resolucion|hora|cedula|caja|gerente|direccion|cajera|comprador|vendedor|consumidor|representacion|ahorr\w*|anorro|impuesto|puntos|pagos?|nit|resolucion|vigencia|fecha|cliente|telefonos?|documento|cajero|precio|descuentos?|promocion|factura|ajuste)\b/.test(plain(name))) continue
+    const clean = name.replaceAll('/',' ').split(' ').filter(w=>/^[\p{L}]{2,}$/u.test(w)).slice(0,3)
+    if (!clean.length) continue
+    const words=clean.map(w=>w.toLowerCase())
+    if (shop==='Olímpica' && words.length>1) words.length=1
+    if (words[0]==='atun') words[0]='atún'
+    if (words[0]==='cafe') words[0]='café'
+    if (words.at(-1)==='pet') words[words.length-1]='PET'
+    names.add(words.join(' '))
+  }
+  const [a,b]=names
+  const title=!a?'Compra':a[0].toUpperCase()+a.slice(1)+(b?(names.size>2?', '+b+' y más':' y '+b):'')
+  return {detail:a?title+' · '+shop:'Compra en '+shop,groceries:true,shop}
+}
+
+function storeAmount(lines) {
+  // When savings or rounding follow "total neto", use the later actual
+  // total only if confirmed by the printed adjustment or cash minus change.
+  const values={}
+  for (const line of lines) {
+    if (/resumen de impuestos|detalle de impuestos/.test(line)) break
+    const match=line.match(/(subtotal\s*\/\s*total|total neto|ahorro adicional|^total|^efectivo|^cambio|valor a pagar)\s*[^a-z0-9]*([\d,.]+)\s*(?:cop)?$/)
+    if (!match) continue
+    const value=Number(match[2].replace(/[.,]00$/,'').replace(/[.,]/g,''))
+    if (!Number.isSafeInteger(value)||value<=0||value>9999999999999) continue
+    const key=match[1].replace(/\s*\/\s*/,'/')
+    values[key]=value
+  }
+  const total=values.total, net=values['total neto']
+  const final=values['valor a pagar']||values['subtotal/total']
+  if (final) return {amount:final,choices:[final]}
+  if (net && total && total<net && lines.some(l=>l.includes('ahorro adicional'))) {
+    if (total===net-values['ahorro adicional'] || total===values.efectivo-values.cambio) {
+      return {amount:total,choices:[total],discountVerified:true}
+    }
+    return {amount:null,choices:[total,net]}
+  }
+  return null
+}
+
 function purchase(lines, normalized) {
   let shop = '', inTable = false, end = false
   const products = new Set()
@@ -229,17 +304,18 @@ export function parseReceipt(raw) {
   const incoming = bank && (income || (!sent && from && !to))
   const outgoing = sent || (!income && to && !from)
   const invoice = !bank ? purchase(lines,normalized) : null
-  const isPurchase = !bank && (bill || invoice.hasItems || invoice.paymentLines.length>0)
+  const store = !bank && storePurchase(lines)
+  const isPurchase = !bank && (bill || !!store || invoice.hasItems || invoice.paymentLines.length>0)
   const type = internal?'transferencia':incoming&&!outgoing?'ingreso':!incoming&&(outgoing||isPurchase)?'gasto':''
   const category = type==='ingreso'?'Otros ingresos':internal?'Transferencia interna':
     /supermercado|restaurante|panaderia|alimentacion|\bexito\b|\bd1\b|\bara\b/.test(text)?'Alimentación':
     /farmacia|drogueria|farmatodo/.test(text)?'Salud':
     /gasolina|combustible|galones/.test(text)?'Gasolina':
-    invoice?.groceries?'Alimentación':isPurchase?'Compras':'Otros gastos'
+    (store || invoice?.groceries)?'Alimentación':isPurchase?'Compras':'Otros gastos'
   const money = /\b(?:usd|eur|mxn)\b/.test(text) ? {amount:null,choices:[]} :
-    amountFrom(isPurchase ? invoice.paymentLines : normalized,bank,isPurchase)
+    (store && storeAmount(normalized)) || amountFrom(isPurchase ? invoice.paymentLines : normalized,bank,isPurchase)
   const detail = internal?'Transferencia entre cuentas':
-    !bank?(isPurchase||money.amount?invoice.detail:''):
+    !bank?(isPurchase||money.amount?store?.detail||invoice.detail:''):
     incoming&&from?'Transferencia de '+from:outgoing&&to?'Transferencia a '+to:
     nequi?'Transferencia por Nequi':'Transferencia'
   return {type,isPurchase,...money,...timestamps(normalized),nequi,category,detail,

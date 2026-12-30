@@ -110,3 +110,27 @@ test('No descontar dos veces, no inferir un total a partir del efectivo',()=>{
   assert.equal(mismatch.amount,null)
   assert.deepEqual(mismatch.choices,[51200,49000])
 })
+
+test('D1: el ahorro de redondeo se descuenta una sola vez y no se toma la fecha de resolución',()=>{
+  const data=read('KOBA COLOMBIA SAS\nResolución del 10 de diciembre de 2020\nCODIGO DESCRIPCION\n12345678 CAFE TOSTADO/MOLIDO 3 25,200 C\nTOTAL NETO 26,460\nAHORRO ADICIONAL -10\nTOTAL 26,450\nEFECTIVO 30,000\nCAMBIO 3,550\nVIGENTE HASTA\n2026-04-30\n10/04/26 09:40')
+  assert.equal(data.detail,'Café tostado molido · D1')
+  assert.equal(data.date,'2026-04-10')
+  assert.equal(data.amount,26450)
+  assert.equal(read('Tiendas D1\nTOTAL NETO 24.980\nAHORRO ADICIONAL -30\nTOTAL 14.950').amount,null)
+})
+
+test('Olímpica: total antes del resumen fiscal y fecha de impresión al final de la tirilla',()=>{
+  const data=read('OLIMPICA S.A.\nFECHA DE EXPEDICION 25/06/13\n123456 ATUN LON/AG\n01 un 8.000\n123456 AHORRO 400-\n123457 AVENA NATURAL D\n02 un 4.000\n**SUBTOTAL/TOTAL $ 11.600\nEFECTIVO 20.000\nTOTAL ARTICULOS 2\nDETALLE DE IMPUESTOS IVA\nTOTAL 11.600 10.000 1.600\nFecha de proceso: Jun 13/2025 12:20\nJun/13/2025 12 10')
+  assert.equal(data.amount,11600)
+  assert.equal(data.detail,'Atún y avena · Olímpica')
+  assert.equal(data.date,'2025-06-13')
+  assert.equal(data.time,'12:10')
+})
+
+test('Grupo Éxito: toma el valor final con impuestos y no vuelve a descontar el ahorro',()=>{
+  const data=read('Grupo Éxito\nFecha Validación DIAN: 2024-02-16 08:00\nFECHA ELABORACION Febrero 15 del 2024 20:34:59\nFECHA VENCIMIENTO Febrero 18 del 2024\n123456 1.- AGUA CON GAS 063 UN 2 7,000.00\nTU AHORRO FUE 1200\nVALOR A PAGAR: 5,800.00 COP')
+  assert.equal(data.amount,5800)
+  assert.equal(data.detail,'Agua con gas · Éxito')
+  assert.equal(data.date,'2024-02-15')
+  assert.equal(data.time,'20:34')
+})
