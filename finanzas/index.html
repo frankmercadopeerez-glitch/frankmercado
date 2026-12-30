@@ -10,15 +10,6 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/finanzas/icon-192.png?v=5" />
     <title>Finanzas Frank</title>
     <meta name="robots" content="noindex, nofollow" />
-    <script>
-      // Anti-flash login: si ya hubo sesión, marca el <html> antes de pintar
-      // para mostrar el splash en vez del formulario mientras Firebase valida.
-      try {
-        if (localStorage.getItem("fz_hadSession")) {
-          document.documentElement.classList.add("fz-resume");
-        }
-      } catch (e) {}
-    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
@@ -121,34 +112,58 @@
           inset 0 1px 0 rgba(255,255,255,0.08);
       }
 
-      /* ── Skeleton de carga de datos ──────────── */
-      #data-loading { display: none; }
-      @keyframes fzshimmer {
-        0%   { background-position: -450px 0; }
-        100% { background-position:  450px 0; }
+      /* Entrada de Finanzas Frank. Sin fuentes ni imágenes externas. */
+      #data-loading {
+        --fm-halo:#f5b84220; --fm-shadow:#0009;
+        position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
+        background:radial-gradient(ellipse 340px 300px at 50% 46%,var(--fm-halo),transparent 88%),var(--bg);
+        color:var(--text); overflow:auto; text-align:center;
       }
-      .fz-sk {
-        background: linear-gradient(90deg,
-          rgba(255,255,255,0.04) 25%,
-          rgba(255,255,255,0.09) 37%,
-          rgba(255,255,255,0.04) 63%);
-        background-size: 900px 100%;
-        animation: fzshimmer 1.4s infinite linear;
-        border-radius: 14px;
+      [data-theme=light] #data-loading { --fm-halo:#ffde9166; --fm-shadow:#53350045 }
+      #data-loading.fm-done {opacity:0;visibility:hidden;pointer-events:none}
+      .fm-stage {margin:auto;padding:22px 0}
+      .fm-coin {
+        position:relative; width:min(46vw,190px,49vh); aspect-ratio:1; margin:auto;
+        transform-style:preserve-3d;
       }
-
-      /* ── Anti-flash login ────────────────────── */
-      #login-loading { display: none; }
-      html.fz-resume #login-form { display: none; }
-      html.fz-resume #login-loading { display: flex; }
-      @keyframes fzspin { to { transform: rotate(360deg); } }
-      .fz-spinner {
-        width: 28px; height: 28px;
-        border: 3px solid rgba(245,188,69,0.2);
-        border-top-color: var(--accent);
-        border-radius: 50%;
-        animation: fzspin 0.8s linear infinite;
+      .fm-coin svg,.fm-coin::after {
+        position:absolute; inset:0; width:100%; height:100%;
+        -webkit-backface-visibility:hidden; backface-visibility:hidden;
       }
+      .fm-coin svg {transform:translateZ(4px);filter:drop-shadow(0 12px 12px var(--fm-shadow))}
+      .fm-coin .fm-back {transform:rotateY(180deg) translateZ(4px)}
+      .fm-coin i {
+        position:absolute;inset:2%;border-radius:50%;
+        transform:translateZ(var(--depth));
+        background:linear-gradient(#9c5213,#ffdb79 25%,#ffe7a3 34%,#a65911 65%,#e3a444 85%,#8b4d15);
+      }
+      .fm-coin::after {
+        content:""; border-radius:50%; clip-path:circle(48%);transform:translateZ(4.1px);
+        background:linear-gradient(115deg,transparent 39%,#ffefbd44 46%,#fff9 49%,#fff2 51%,transparent 56%) 100% 0/340% 100%;
+      }
+      .fm-name {
+        font:600 clamp(15px,4.4vw,19px)/1.2 system-ui,sans-serif;
+        margin-top:clamp(20px,4vh,34px);letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;
+      }
+      .fm-name b {color:var(--accent);font-weight:750}
+      .fm-retry:not([hidden]) {display:block;margin-top:16px;padding:10px;font:500 14px system-ui,sans-serif;text-decoration:underline}
+      @media(prefers-reduced-motion:no-preference){
+        #data-loading {transition:opacity .2s ease,visibility .2s}
+        #data-loading:not(.fm-late) .fm-coin {animation:fm-flip 2.5s infinite}
+        #data-loading:not(.fm-late) .fm-coin::after {animation:fm-glint 2.5s infinite}
+        @keyframes fm-flip {
+          0% {transform:perspective(750px) rotateX(0) rotateY(0);animation-timing-function:ease-in}
+          21% {transform:perspective(750px) rotateX(13deg) rotateY(180deg) scale(.92);animation-timing-function:ease-out}
+          43% {transform:perspective(750px) rotateX(-6deg) rotateY(375deg) scale(1.045)}
+          58%,100% {transform:perspective(750px) rotateX(0) rotateY(360deg)}
+        }
+        @keyframes fm-glint {
+          0%,38% {background-position:100% 0}
+          70%,100% {background-position:0 0}
+        }
+      }
+      #data-loading.fm-done .fm-coin,#data-loading.fm-done .fm-coin::after {animation-play-state:paused}
+      #data-loading:not(.fm-done) ~ #lock-screen {visibility:hidden}
 
       /* ── Top Header ───────────────────────────── */
       #top-header {
@@ -831,6 +846,77 @@
     <link rel="stylesheet" href="/finanzas/appearance.css?v=1" />
   </head>
   <body class="antialiased min-h-screen">
+    <!-- La misma moneda cubre la validación de sesión y la primera lectura. -->
+    <div id="data-loading" role="status" aria-label="Abriendo Finanzas Frank">
+      <div class="fm-stage">
+        <div class="fm-coin" aria-hidden="true">
+          <!-- El canto sigue visible al llegar a los 90 grados del giro. -->
+          <i style="--depth:-3px"></i><i style="--depth:-2px"></i><i style="--depth:-1px"></i>
+          <i style="--depth:0px"></i>
+          <i style="--depth:1px"></i><i style="--depth:2px"></i><i style="--depth:3px"></i>
+          <svg viewBox="0 0 214 214" focusable="false">
+            <defs>
+              <linearGradient id="fm-gold" x1="0" y1="0" x2=".64" y2="1">
+                <stop stop-color="#9e5512"/><stop offset=".26" stop-color="#fff2ae"/>
+                <stop offset=".48" stop-color="#f8bf4d"/><stop offset=".72" stop-color="#b76a12"/>
+                <stop offset=".88" stop-color="#ffdc7b"/><stop offset="1" stop-color="#fff4c2"/>
+              </linearGradient>
+              <linearGradient id="fm-type" x2=".28" y2="1">
+                <stop stop-color="#fff7ca"/><stop offset=".35" stop-color="#ffdf81"/>
+                <stop offset=".72" stop-color="#f6b233"/><stop offset="1" stop-color="#bc6711"/>
+              </linearGradient>
+              <linearGradient id="fm-enamel" x2=".75" y2="1">
+                <stop stop-color="#415065"/><stop offset=".32" stop-color="#182536"/>
+                <stop offset=".75" stop-color="#070e1a"/><stop offset="1" stop-color="#1d2634"/>
+              </linearGradient>
+              <path id="fm-letters" d="M50 80H103L100 93H64L62 104H91L88 116H59L54 138H37Z
+                M92 138L105 80H122L132 108L156 80H174L161 138H144L152 104L128 131L117 104L109 138Z"/>
+              <path id="fm-diamond" d="M0 -7L4 0L0 7L-4 0Z" fill="url(#fm-type)"/>
+            </defs>
+            <g id="fm-face">
+              <circle cx="107" cy="107" r="102" fill="#8b4e14" stroke="url(#fm-gold)" stroke-width="3"/>
+              <circle cx="107" cy="107" r="99" fill="url(#fm-gold)"/>
+              <circle cx="107" cy="107" r="92" fill="url(#fm-enamel)" stroke="#6c3b11" stroke-width="2"/>
+              <circle cx="107" cy="107" r="87" fill="none" stroke="url(#fm-gold)" stroke-width="5" stroke-dasharray="1 4.06"/>
+              <circle cx="107" cy="107" r="80" fill="none" stroke="url(#fm-gold)" stroke-width="1.5"/>
+              <use href="#fm-letters" y="3" fill="#79400d"/>
+              <use href="#fm-letters" fill="url(#fm-type)" stroke="#ffe7a0" stroke-width=".8"/>
+              <use href="#fm-diamond" x="107" y="161"/>
+              <path d="M70 161H96M118 161H144" stroke="#d49532" stroke-width="1.6"/>
+              <path d="M79 66L95 54L106 60L126 44M113 44H126V57" fill="none" stroke="url(#fm-type)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <svg class="fm-back" viewBox="0 0 214 214" focusable="false"><use href="#fm-face"/></svg>
+        </div>
+        <div class="fm-name" aria-hidden="true">Finanzas <b>Frank</b></div>
+        <a class="fm-retry" href="" hidden>La carga está tardando. Reintentar</a>
+      </div>
+    </div>
+    <noscript><style>#data-loading {display:none}</style>Activa JavaScript para acceder a Finanzas Frank.</noscript>
+    <script>
+      const splashLayer = document.getElementById("data-loading");
+      const retryLink = splashLayer.querySelector(".fm-retry");
+      function offerRetry() {
+        splashLayer.classList.add("fm-late");
+        retryLink.hidden = false;
+      }
+      let loadingTimer = setTimeout(offerRetry, 12000);
+      function showSplash() {
+        clearTimeout(loadingTimer);
+        document.getElementById("main-app").inert = true;
+        document.getElementById("bottom-nav").inert = true;
+        splashLayer.classList.remove("fm-done", "fm-late");
+        retryLink.hidden = true;
+        loadingTimer = setTimeout(offerRetry, 8000);
+      }
+      function dismissSplash() {
+        clearTimeout(loadingTimer);
+        document.getElementById("main-app").inert = false;
+        document.getElementById("bottom-nav").inert = false;
+        splashLayer.classList.add("fm-done");
+        retryLink.hidden = true;
+      }
+    </script>
     <!-- iOS BANNER -->
     <div
       id="ios-banner"
@@ -900,12 +986,6 @@
           Panel Privado · Finanzas Personales
         </p>
 
-        <!-- Splash mientras Firebase valida la sesión guardada -->
-        <div id="login-loading" class="flex-col items-center gap-3 mt-2">
-          <div class="fz-spinner"></div>
-          <span class="text-sm" style="color: var(--text2)">Cargando tu panel…</span>
-        </div>
-
         <!-- Formulario de inicio de sesión -->
         <div id="login-form">
           <input
@@ -932,21 +1012,6 @@
           </button>
           <p id="pin-error" class="text-red-400 mt-3 text-sm hidden"></p>
         </div>
-      </div>
-    </div>
-
-    <!-- SKELETON DE CARGA DE DATOS -->
-    <div id="data-loading" class="fixed inset-0 p-4 sm:p-6" style="z-index: 45; background: var(--bg); transition: opacity 0.35s ease">
-      <div class="max-w-2xl mx-auto pt-6">
-        <div class="fz-sk mb-4" style="height: 120px"></div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-          <div class="fz-sk" style="height: 70px"></div>
-          <div class="fz-sk" style="height: 70px"></div>
-          <div class="fz-sk" style="height: 70px"></div>
-          <div class="fz-sk" style="height: 70px"></div>
-        </div>
-        <div class="fz-sk mb-3" style="height: 90px"></div>
-        <div class="fz-sk" style="height: 150px"></div>
       </div>
     </div>
 
@@ -2658,11 +2723,7 @@
       function hideDataLoading() {
         if (_firstDataLoaded) return;
         _firstDataLoaded = true;
-        const el = document.getElementById("data-loading");
-        if (!el) return;
-        el.style.opacity = "0";
-        clearTimeout(loadingTimer);
-        loadingTimer = setTimeout(() => { el.style.display = "none"; }, 350);
+        dismissSplash();
       }
       function localDate() {
         const d = new Date();
@@ -2923,7 +2984,7 @@
         });
 
       // ── Init ──────────────────────────────────────────────
-      let txReady = false, debtsReady = false, lastWorth = "", worthTimer, loadingTimer;
+      let txReady = false, debtsReady = false, lastWorth = "", worthTimer;
       function stopFinanceListeners() {
         for (const stop of [_unsubTx, _unsubDeudas, _unsubPagos, _unsubChecks, _unsubNotas,
           _unsubPresupuestos, _unsubPatrimonioHist, _unsubEmpresaProyectos, _unsubEmpresaMovimientos]) stop?.();
@@ -2958,14 +3019,7 @@
         auth.onAuthStateChanged((user) => {
           stopFinanceListeners();
           if (user) {
-            try { localStorage.setItem("fz_hadSession", "1"); } catch (e) {}
-            // Cubre el panel con skeleton hasta que lleguen las transacciones
-            if (!_firstDataLoaded) {
-              const dl = document.getElementById("data-loading");
-              if (dl) { dl.style.display = "block"; dl.style.opacity = "1"; }
-              // Seguridad: nunca dejar el skeleton atascado
-              loadingTimer = setTimeout(hideDataLoading, 8000);
-            }
+            if (!_firstDataLoaded) showSplash();
             document.getElementById("lock-screen").classList.add("hidden");
             document.getElementById("main-app").classList.remove("hidden");
             document.getElementById("tx-fecha").value = todayStr;
@@ -3096,8 +3150,7 @@
               history.replaceState(null, "", location.pathname);
             }
           } else {
-            // No hay sesión: limpia el flag y revela el formulario de login
-            try { localStorage.removeItem("fz_hadSession"); } catch (e) {}
+            // Sin sesión, mostrar el acceso sin esperar datos.
             _firstDataLoaded = false;
             if (!document.getElementById("main-app").classList.contains("hidden")) {
               transactions = []; deudas = []; pagosRecurrentes = []; pagosChecks = [];
@@ -3110,9 +3163,7 @@
             document.querySelectorAll('div.fixed[id^="modal-"]').forEach(el=>el.classList.add("hidden"));
             document.getElementById("auth-password").value = "";
             document.getElementById("ios-banner").style.display = "none";
-            const dl2 = document.getElementById("data-loading");
-            if (dl2) dl2.style.display = "none";
-            document.documentElement.classList.remove("fz-resume");
+            dismissSplash();
             document.getElementById("lock-screen").classList.remove("hidden");
             document.getElementById("main-app").classList.add("hidden");
             document.getElementById("login-btn").disabled = false;
@@ -3123,7 +3174,7 @@
         });
       }
       function showConnectionIssue() {
-        document.documentElement.classList.remove("fz-resume");
+        dismissSplash();
         const error = document.getElementById("pin-error");
         error.textContent = "No se pudo conectar. Revisa tu conexión y vuelve a intentar.";
         error.classList.remove("hidden");
