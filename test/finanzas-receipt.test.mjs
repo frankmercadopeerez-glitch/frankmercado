@@ -54,14 +54,14 @@ test('Factura con productos, unidades, IVA y vuelto: solo el importe final',()=>
   assert.equal(r.amount,27800)
   assert.equal(r.type,'gasto')
   assert.equal(r.category,'Alimentación')
-  assert.equal(r.detail,'Arroz, Leche y más · Tiendas Caribe')
+  assert.equal(r.detail,'Arroz, leche y más · Tiendas Caribe')
   assert.equal(r.date,'2026-12-29')
   assert.equal(r.time,'14:35')
 })
 
 test('Factura pagada por Nequi no es una transferencia ni un ingreso',()=>{
   const r=read('Farmatodo\nFactura de venta 45\nJabón líquido $ 12.300\nCrema $ 7.500\nTOTAL $19.800\nPago recibido por transferencia Nequi')
-  assert.equal(r.detail,'Jabón líquido y Crema · Farmatodo')
+  assert.equal(r.detail,'Jabón líquido y crema · Farmatodo')
   assert.equal(r.type,'gasto')
   assert.equal(r.category,'Salud')
   assert.equal(r.nequi,true)
@@ -80,7 +80,33 @@ test('No usar precios por unidad, columnas, cantidades o efectivo como total',()
 
 test('Productos con código, nombres repetidos y valores en otra línea',()=>{
   const r=read('Factura\nProductos\n770812356 ARROZ\n1 x 10.000 $ 10.000\nARROZ $ 10.000\nLECHE\n1 x 2.500 $ 2.500\nTOTAL\nCOP 22.500')
-  assert.equal(r.detail,'Arroz y Leche')
+  assert.equal(r.detail,'Arroz y leche')
   assert.equal(r.amount,22500)
-  assert.equal(read('Factura\nIVA 19%\nCant Descripción Total\nLeche 3000\nPan 4000\nTotal 7000').detail,'Leche y Pan')
+  assert.equal(read('Factura\nIVA 19%\nCant Descripción Total\nLeche 3000\nPan 4000\nTotal 7000').detail,'Leche y pan')
+})
+
+test('Mercado por peso: el segundo total confirma el descuento; ni KGM ni UN son productos',()=>{
+  const receipt=['Jeronimo Martins Colombia SAS','Artículo Descripción Valor',
+    '02500345566778 * AGUACATE X 16, 293 E','1, 360 KGM X 11, 980',
+    '02820004008707 * BANANO Y 5 2,871 E','0, 870 KGM X 3. 300',
+    '07704269987531 * ALMENDRAS 16.600 G','2 UN X 8, 300',
+    'Total 95.833','Total Descuentos 4.961','Total 90.872','Tarjeta Deb./Cred 90.872'].join('\n')
+  const r=read(receipt)
+  assert.equal(r.detail,'Aguacate, banano y más · Ara')
+  assert.equal(r.category,'Alimentación')
+  assert.equal(r.amount,90872)
+  assert.equal(r.discountVerified,true)
+  assert.equal(r.date,'')
+  assert.equal(r.time,'')
+})
+
+test('No descontar dos veces, no inferir un total a partir del efectivo',()=>{
+  const damaged=read('Factura\nTotal a 58. 700\nTotal descuentos 1.700\nTota ] : 30. B72\nTarjeta Deb, 7Cred 57, 000')
+  assert.equal(damaged.amount,57000)
+  assert.equal(damaged.discountVerified,true)
+  assert.equal(read('Factura\nTotal 42.500\nTotal descuentos 2.500\nTotal 40.000').amount,40000)
+  assert.equal(read('Factura\nTotal 42.500\nTotal descuentos 2.500\nTotal 40.000\nTotal a pagar 41.000').amount,41000)
+  const mismatch=read('Factura\nTotal 51.200\nDescuento 1.200\nTotal 49.000\nEfectivo 50.000')
+  assert.equal(mismatch.amount,null)
+  assert.deepEqual(mismatch.choices,[51200,49000])
 })

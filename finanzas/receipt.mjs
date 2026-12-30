@@ -38,7 +38,39 @@ function timestamps(lines) {
 
 // Parse text in order: a receipt often prints several labels on one line,
 // or puts "Cuánto", the currency and the number on three separate lines.
+// Some tills print "Total" both before and after the discount. Only accept
+// the subtraction if the net is independently printed as a total or card charge.
+function discountedTotal(lines) {
+  const entries = []
+  for (const raw of lines) {
+    const line = raw.replace(/[.,]\s+(?=\d{3}\b)/g,s=>s.trim())
+    const kind = /\b(?:total (?:de )?descuentos?|descuentos?|dcto)\b/.test(line) ? 'discount' :
+      /\b(?:tarjeta|debito|credito|pago con tarjeta)\b/.test(line) ? 'card' :
+      /^[^a-z]*(?:sub\s*total|total|otal|tota[!\]]|valor total)\b(?!\s*(?:de )?(?:iva|impuestos?|items?|articulos?|productos?|ahorro|recibido|efectivo))/.test(line) ? 'total' : ''
+    if (!kind || /%/.test(line)) continue
+    const n = line.match(/(?:^|[^\d.,])(\d{1,3}(?:[., ]\d{3})+|\d+)(?:[.,]00)?\s*(?:cop)?$/)
+    const value = n ? Number(n[1].replace(/\D/g,'')) : 0
+    if (value>0 && value<=9999999999999) entries.push({kind,value})
+  }
+  const start = entries.findIndex(row=>row.kind==='discount')
+  if (start<1) return null
+  const before = entries.slice(0,start).filter(row=>row.kind==='total').at(-1)
+  if (!before) return null
+  const after = entries.slice(start)
+  const discounts = after.filter(row=>row.kind==='discount')
+  if (discounts.length!==1) return null
+  const net = before.value-discounts[0].value
+  if (net>0 && after.some(row=>row.kind!=='discount' && row.value===net)) {
+    return {amount:net,choices:[net],discountVerified:true}
+  }
+  return null
+}
+
 function amountFrom(lines, bank, invoice) {
+  if (invoice && !lines.some(l=>/\b(?:a pagar|total neto|total final)\b/.test(l))) {
+    const verified = discountedTotal(lines)
+    if (verified) return verified
+  }
   const amounts = new Map()
   const labels = /\b(sub\s*total|total (?:iva|impuestos?|descuentos?|articulos?|items?|productos?|ahorro|unidades|propina)\b(?! incluido)|iva(?! incluido)|impuestos?|cambio|descuentos?|saldo|vuelt[oa]s?|devuelta|efectivo|recibido en efectivo|propina|comision|costo del envio|ahorro|total a pagar|neto a pagar|valor a pagar|total pagado|total neto|gran total|total factura|total venta|total de la compra|valor total|a pagar|total|cuanto|monto|importe|valor (?:del envio|enviado|recibido|pagado|de la transferencia|de la compra|de la transaccion)|valor)\b/g
   let pending = 0
@@ -125,6 +157,7 @@ function itemName(row) {
     .replace(/^[\s#*.-]*(?:\d+(?:[.,]\d+)?\s*(?:x|und?s?|unid|kg|uds?|u)?\s+)+/i,'')
     .replace(/\s+(?:(?:x|und?s?|unid|kg|uds?|u)\s+)?(?:\$|COP\b|\d).*$/i,'')
     .replace(/^[^\p{L}]+|[^\p{L}\d]+$/gu,'').trim()
+    .replace(/\s+(?:x|y|yx)$/i,'')
   if (!/^\p{L}[\p{L}\d .&'’-]+$/u.test(name) || !/\p{L}{2}/u.test(name) ||
       metadata.test(plain(name)) || tableHeader.test(plain(name)) || summary.test(plain(name))) return ''
   const short = name.split(' ').slice(0,3).join(' ').slice(0,23).trim()
@@ -157,17 +190,22 @@ function purchase(lines, normalized) {
     if (!shop && !inTable && !products.size && i<7 &&
         vendor.length<=50 && /\p{L}{2}/u.test(vendor) && !/\d{3}|\$|[<>@:/]/.test(vendor) &&
         !metadata.test(vendorKey) && !/\b(?:valor|precio|monto|pagar|total|electronic[ao]|original|copia|regimen|responsable|vencimiento|comprobante|pago|transferencia|unidades|items|cantidad)\b/.test(vendorKey)) {
-      shop = vendor
+      // Colombian receipts can show the legal entity rather than the store brand.
+      shop = /^jeronimo martins colombia\b/.test(vendorKey) ? 'Ara' : vendor
       continue
     }
+    // A weighed product has a separate quantity × unit price line.
+    if (/^\d+(?:[.,]\s*\d+)?\s*(?:kgm?|k6m|gr?|und?s?|ea|lt?|ml)\b/i.test(key)) continue
     if (metadata.test(key) || /[%@:\/]|(?:\d[-.]){2}\d/.test(line)) continue
-    const price = line.match(priceSuffix)
+    const item = line.replace(/(\d)[.,]\s+(?=\d{3}\b)/g,'$1.')
+    const price = item.match(priceSuffix)
     if (!price && !(inTable && priceSuffix.test(lines[i+1]||''))) continue
-    const name = itemName(price ? line.slice(0,price.index) : line)
+    const name = itemName(price ? item.slice(0,price.index) : item)
     if (name) { products.add(name); inTable = true }
   }
-  const [first,second] = products
-  const groceries = [...products].filter(name=>/\b(?:arroz|leche|pan|huevos?|cafe|queso|mantequilla|pollo|carne|tomate|papa|azucar|yogur|pasta|harina|frijol|frijoles|agua|jugo|galletas)\b/.test(plain(name))).length>=2
+  const [first,next] = products
+  const second = next?.toLowerCase()
+  const groceries = [...products].filter(name=>/\b(?:aguacate|banano|arroz|leche|pan|huevos?|cafe|queso|mantequilla|pollo|carne|tomate|papa|azucar|yogur|pasta|harina|frijol|frijoles|agua|jugo|galletas)\b/.test(plain(name))).length>=2
   const title = products.size>2 ? first+', '+second+' y más' :
     second ? first+' y '+second : first
   if (!title) return {detail:shop?'Compra en '+shop:'Compra',paymentLines}
