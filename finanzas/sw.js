@@ -4,11 +4,14 @@
 //   • CSS local y demás assets: stale-while-revalidate
 //   • Firebase / Firestore / Auth: NUNCA se interceptan (manejan su propio offline)
 
-const CACHE = "finanzas-frank-v14";
+const CACHE = "finanzas-frank-v15";
 const APP_SHELL = [
   "/finanzas",
   "/finanzas/index.html",
-  "/finanzas/manifest.json?v=6",
+  "/finanzas/manifest.json?v=5",
+  "/finanzas/appearance.css?v=1",
+  "/finanzas/icons.js",
+  "/finanzas/photo-form.mjs",
   "/finanzas/icon.svg",
   "/finanzas/icon-192.png",
   "/finanzas/icon-512.png",
@@ -46,6 +49,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
+  if (!/^https?:$/.test(url.protocol) || url.pathname.startsWith("/api/")) return;
 
   // Dejar pasar Firebase/Firestore/Auth sin tocar
   if (BYPASS.some((host) => url.hostname.includes(host))) return;
@@ -55,6 +59,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
+          if (!res.ok) return caches.match('/finanzas/index.html').then(cached => cached || res);
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put("/finanzas/index.html", copy));
           return res;
@@ -107,7 +112,10 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil((async () => {
     const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find((client) => client.url.startsWith(self.location.origin + "/finanzas"));
-    if (existing) return existing.focus();
+    if (existing) {
+      existing.postMessage({type:'show-payments'});
+      return existing.focus();
+    }
     return clients.openWindow(target);
   })());
 });

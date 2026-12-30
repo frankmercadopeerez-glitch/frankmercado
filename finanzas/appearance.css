@@ -1,0 +1,74 @@
+/* Appearance — the operating system is the default; manual choices persist. */
+:root{color-scheme:dark;--panel:#161b27;--field:#0f1117;--edge:#30394c;--quiet:#9facce;--gold:#f5bc45;--soft-green:#7debc0;--soft-red:#ff9dad;--soft-blue:#93c5fd;--gain-bg:#0a1f0f;--loss-bg:#1a0808;--notice:#1a365d}
+.theme-switch{position:relative;display:grid;place-items:center;flex:none;width:38px;height:38px;background:var(--glass);border:1px solid var(--glass-b);border-radius:12px;color:var(--text2);cursor:pointer}
+.theme-switch :is(i,svg){display:none;width:18px;height:18px}
+[data-mode=auto] .theme-switch [data-lucide=monitor],[data-mode=light] .theme-switch [data-lucide=sun],[data-mode=dark] .theme-switch [data-lucide=moon]{display:block}
+.theme-switch select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;appearance:none}
+.theme-switch:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.theme-switch:hover{background:var(--glass-hover)}
+#lock-screen>.theme-switch{position:fixed;right:18px;top:calc(var(--sat) + 16px)}
+#lock-screen{overflow-y:auto}
+#lock-screen>div{margin-block:auto}
+#top-header>div>div:last-child{gap:6px}
+#top-header button{min-height:38px;min-width:38px;justify-content:center}
+#top-header button svg{width:16px;height:16px}
+#mas-drawer{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+#mas-drawer:not(.open){visibility:hidden;transition:transform .3s,visibility 0s .3s}
+#ios-banner{bottom:calc(var(--bnav-h) + var(--sab));padding-bottom:1rem}
+#toast{white-space:normal;max-width:92vw;width:max-content;text-align:center}
+body:has([role=dialog]:not(.hidden)){overflow:hidden}
+[role=dialog]>div{overflow:auto;max-height:90dvh;overscroll-behavior:contain}
+#main-app .text-slate-400,#main-app .text-slate-500,#main-app .text-slate-600{color:var(--quiet)!important}
+#main-app .text-red-600{color:var(--soft-red)}
+#panel-pagos .grid>div,.kpi-value,.money{overflow-wrap:anywhere}
+@media(max-width:520px){
+  #top-header>div{padding:9px 11px}
+  #top-header>div>div:first-child{gap:6px}
+  #top-header>div>div:last-child{gap:4px}
+  #top-header>div>div:first-child>div:last-child{white-space:nowrap}
+  #top-header>div>div:first-child span{font-size:13px}
+  #top-header #sync-status{display:none}
+  #top-header #sync-status[data-error]{display:flex}
+  .nav-item span{font-size:clamp(8px,2.42vw,10px)}
+  .nav-item,.nav-fab{min-width:0}
+  #panel-recordatorios-pagos>div:first-child{flex-wrap:wrap;gap:10px}
+  #panel-pagos>div .grid-cols-3 .text-sm{font-size:.75rem}
+  #lock-screen>div{padding:52px 18px 12px}
+  #main-app :is(input,textarea,select),[role=dialog] :is(input,textarea,select){max-width:100%;min-width:0}
+}
+@media(max-width:362px){#top-header>div>div:first-child>div:first-child{display:none}}
+:root[data-theme=light]{color-scheme:light;--bg:#f5f7fb;--bg2:#fff;--panel:#fff;--field:#f5f7fc;--edge:#dbe2ed;--glass:#ffffffd9;--glass-b:#d8e0eb;--glass-hover:#f3f6fc;--text:#142138;--text2:#42516b;--text3:#54647d;--quiet:#50617b;--accent:#885708;--green:#007454;--red:#bd2344;--blue:#056497;--purple:#6842aa;--soft-green:#006b4b;--soft-red:#b62040;--soft-blue:#205aa4;--gain-bg:#ebf9f3;--loss-bg:#fff1f3;--notice:#e4efff}
+[data-theme=light] body{background-image:radial-gradient(ellipse at 6% 0%,#fff6dc,transparent 38%),radial-gradient(ellipse at 97% 95%,#e5f1ff,transparent 45%)}
+[data-theme=light] #top-header,[data-theme=light] #bottom-nav,[data-theme=light] #mas-drawer{background:#fffffff0;border-color:var(--edge);box-shadow:0 8px 35px #18335718}
+[data-theme=light] :is(.glass-card,.kpi-card,.nota-card,.deuda-card){background:var(--glass);border-color:var(--edge);box-shadow:0 6px 22px #31435c0a}
+[data-theme=light] .nav-item{color:var(--text2);text-shadow:none}
+[data-theme=light] .nav-item svg{filter:none}
+[data-theme=light] .nav-item.active{background:#fff1c9;border-color:#f6d17b;color:#754807;box-shadow:none}
+[data-theme=light] .nav-fab{box-shadow:0 5px 15px #d399343b}
+[data-theme=light] :is(.drawer-pill,.progress-bar-track,.skeleton){background:#d9e2ef}
+[data-theme=light] #main-app :is(.bg-white,.bg-slate-100,[class*="bg-slate-900"],.rounded-xl.border.border-slate-200){background:#f7f9fc!important}
+[data-theme=light] #main-app :is(.border-slate-100,.border-slate-200,td,th,tr){border-color:var(--edge)!important}
+[data-theme=light] #main-app :is(.text-slate-700,.text-slate-200,.text-white:not(button)){color:var(--text)!important}
+[data-theme=light] :is(.text-slate-300,.text-slate-400,.text-slate-500,.text-gray-400){color:var(--text2)}
+[data-theme=light] :is(.text-green-400,.text-green-500,.text-emerald-400){color:var(--green)}
+[data-theme=light] :is(.text-red-400,.text-red-500){color:var(--red)}
+[data-theme=light] :is(.text-cyan-400,.text-cyan-300,.text-blue-400,.text-blue-300){color:var(--blue)}
+[data-theme=light] #main-app thead[style]{background:#edf2f8!important}
+[data-theme=light] :is(#main-app,#lock-screen,[role=dialog]) :is(input:not([type=checkbox],[type=radio]),select,textarea,option,optgroup){color:var(--text)!important;background-color:var(--field)!important;border-color:#cbd5e2!important}
+[data-theme=light] :is(input,textarea)::placeholder{color:#62718a}
+[data-theme=light] :is(.toggle-btn.inactive,#tx-scan button){background:#fff;border-color:var(--edge)}
+[data-theme=light] #scan-status{color:var(--text2)}
+[data-theme=light] [role=dialog] :is(h3,.text-white:not(button)){color:var(--text)}
+[data-theme=light] #panel-recordatorios-pagos{background:#edf5ff!important;border-color:#cbdffa!important}
+[data-theme=light] #panel-recordatorios-pagos p{color:var(--soft-blue)!important}
+[data-theme=light] #toggle-track:not([style*="var(--accent)"]){background:#8d9fb8!important}
+[data-theme=light] #toggle-thumb{background:white!important}
+[data-theme=light] .cuenta-chip{color:var(--text2)!important}
+@media(max-width:540px){
+  #panel-pagos .payment-row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px 12px}
+  .payment-row>div:last-child{grid-column:1/-1;justify-content:flex-end;border-top:1px solid var(--edge);padding-top:8px}
+  .payment-row button{min-height:36px}
+  .payment-row button:last-child{color:var(--red)!important}
+  #panel-estadisticas .grid-cols-3>div{padding:8px 3px}
+  [id^=anual-total-]{font-size:clamp(10px,3.1vw,14px);overflow-wrap:anywhere}
+}
