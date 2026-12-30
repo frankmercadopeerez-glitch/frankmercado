@@ -3028,14 +3028,14 @@
       // ── PWA: registrar Service Worker ─────────────────────
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
-          const swReloadKey = "finanzas-frank-scan-v12";
+          const swReloadKey = "finanzas-frank-scan-v13";
           navigator.serviceWorker.addEventListener("controllerchange", () => {
             if (sessionStorage.getItem(swReloadKey)) return;
             sessionStorage.setItem(swReloadKey, "1");
             window.location.reload();
           });
           navigator.serviceWorker
-            .register("/finanzas/sw.js?build=scan-v12", {
+            .register("/finanzas/sw.js?build=scan-v13", {
               scope: "/finanzas/",
               updateViaCache: "none",
             })

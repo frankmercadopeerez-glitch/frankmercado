@@ -9,28 +9,30 @@ function timestamps(lines) {
       (_,d,m,y) => d+'/'+(months.indexOf(m)+1)+'/'+y)
     .replace(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?[\s/-]+(\d{1,2})[,/\s-]+(?:de[l]?\s+)?(\d{4})\b/g,
       (_,m,d,y) => d+'/'+(months.indexOf(m)+1)+'/'+y)
-    .split('\n')
+    .replace(/(\d)[ \t]*([./-])[ \t]*(?=\d)/g,'$1$2')
+    .split(/\n|(?<=\d)[ \t]+(?=(?:fecha (?:de )?)?(?:vencimiento|vence|emision|expedicion|elaboracion|impresion|validacion)\b)/)
   let date = '', time = '', bestDate = -1, bestTime = -1
   for (const [i,line] of normalized.entries()) {
     const prior=normalized[i-1]||''
-    const label = /\b(fecha|emision|cuando|hora|vencimiento|vence|expedicion|elaboracion)\b/.test(line) ? line : prior
+    const label = /\b(fecha|emision|cuando|vencimiento|vence|expedicion|elaboracion|impresion|validacion|compra)\b/.test(line) || /\d/.test(prior) ? line : prior
     const admin=/\b(vence|vencimiento|vigencia|vigente hasta|resolucion|resol|autorizacion|rango autorizado)\b/
     if (admin.test(line) || (admin.test(prior) && !/\d/.test(prior) && !/fecha/.test(line)) ||
         (/vigente hasta/.test(prior) && /^\d{4}[-/]/.test(line))) continue
     let score = /fecha|emision|cuando|hora|expedicion/.test(label) ? 4 : 1
-    if (/validacion|proces[o]|impresion/.test(line)) score=2
-    if (/elaboracion|emision|expedicion/.test(line)) score=8
+    const secondary=/validacion|proceso|impresion/.test(label)
+    if (secondary) score=0
+    if (/elaboracion|emision|expedicion|fecha (?:de )?compra/.test(label)) score=8
     const m = line.match(/\b(\d{4}|\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/)
     if (m) {
       const [,a,b,c] = m
       let [y,d] = a.length===4 ? [a,c] : [c.length===2?'20'+c:c,a]
       // Resolve ambiguous YY/MM/DD only with independent evidence from the print timestamp.
-      if (a.length===2 && c.length===2 && /expedicion/.test(line) &&
+      if (a.length===2 && c.length===2 && /expedicion/.test(label) &&
           lines.some(other=>other.includes(c+'/20'+a) && /\d{1,2}[: ]\d{2}\b/.test(other))) {
         y='20'+a
         d=c
       }
-      if (/\d{1,2}:\d{2}/.test(line)) score+=3
+      if (!secondary && /\d{1,2}:\d{2}/.test(line)) score+=3
       const iso = y+'-'+pad(b)+'-'+pad(d)
       const parsed = new Date(iso+'T12:00Z')
       if (+y>=2000 && +y<2100 && Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso)) {
@@ -173,16 +175,67 @@ const summary = /^(?:sub[\s-]*total|total(?:\b|(?=\d))|gran total|a pagar|neto\b
 const metadata = /\b(?:nit|rut|tel|telefono|celular|correo|direccion|calle|cra|carrera|avenida|local|punto de venta|sucursal|sede|caja|cajero|cajera|atendido|vendedor|turno|mesa|pedido|orden|factura|documento|venta|recibo|tiquete|pos|cufe|cude|dian|resolucion|autorizacion|fecha|hora|cliente|adquiriente|adquirente|consumidor|comprador|cedula|identificacion|ref|referencia|puntos|descuento|descuentos|dcto|ahorro|propina|servicio sugerido|bienvenido|gracias|www|nequi|saldo|impuesto|forma de pago|medio de pago)\b/
 const priceSuffix = /(?:^|\s|\$)(?:COP\s*)?\$?\s*(?:\d{1,3}(?:[., ]\d{3})+|\d{3,})(?:[.,]\d{1,2})?\s*(?:COP|[A-Z*])?$/i
 
+// OCR is evidence, not a title. Only copy recognizable product labels,
+// never barcodes, units, promotions or a guessed commercial name.
+const productWords = (
+  'huevo huevos leche yogur yogurt queso quesito mantequilla crema avena cereal pan arepa arepas '+
+  'harina arroz pasta espagueti azúcar sal aceite vinagre café té chocolate cacao atún sardinas '+
+  'pollo carne res cerdo pescado salmón camarón jamón salchicha chorizo tocino pechuga chuleta '+
+  'frijol fríjol frijoles lenteja lentejas garbanzo garbanzos maíz arveja papa papas yuca '+
+  'tomate cebolla zanahoria lechuga ajo limón naranja banano bananos plátano aguacate '+
+  'aguacates manzana pera mango piña fresa fresas sandía papaya uva uvas pepino brócoli coliflor '+
+  'almendras maní nueces galleta galletas tostadas granola miel arequipe mermelada helado '+
+  'agua jugo gaseosa cerveza vino bebida bebidas soda pasabocas salsa mayonesa mostaza '+
+  'jabón papel champú shampoo acondicionador detergente suavizante cloro desinfectante alcohol '+
+  'pañales pañitos servilletas bolsas esponja desodorante protector toallas cepillo limpiador '+
+  'acetaminofén ibuprofeno vitaminas pañuelos bloqueador ropa zapatos camiseta gasolina'
+).split(' ')
+const productIndex = new Map(productWords.map(word=>[plain(word),word]))
+const phrases = [
+  'agua con gas','agua sin gas','agua PET','café tostado molido','café molido',
+  'café instantáneo','pan integral','arroz integral','arroz blanco','papel higiénico',
+  'jabón líquido','leche entera','leche deslactosada','aceite de oliva','crema dental',
+  'carne molida','pechuga de pollo','salsa de tomate','avena en hojuelas'
+]
+
+function productLabel(raw) {
+  const words=plain(raw).replace(/^[^a-z]+/,'').replaceAll('/',' ')
+  const head = words.match(/^[a-z]+/)?.[0]
+  if (!productIndex.has(head)) return ''
+  const phrase=phrases.find(p=>words===plain(p)||words.startsWith(plain(p)+' '))
+  return phrase || productIndex.get(head)
+}
+
+function shopLabel(raw) {
+  const key=plain(raw)
+  if (/^jeronimo martins colombia\b/.test(key)) return 'Ara'
+  if (/^(?:tiendas? )?d1\b/.test(key)) return 'D1'
+  if (/^(?:tiendas? )?ara\b/.test(key)) return 'Ara'
+  if (/^(?:farmatodo|carulla|jumbo|euro|alkosto|pricesmart|makro|exito|olimpica)$/.test(key)) return raw
+  // If a heading isn't clearly a store, omit it instead of copying a stray OCR row.
+  if (!/^(?:supermercados?|tiendas?|mercado|minimercado|panaderia|farmacia|drogueria|restaurante|fruver|almacenes?|autoservicio) /.test(key)) return ''
+  const words=raw.split(' ')
+  if (words.length>5 || words.some(word=>!(/^[a-záéíóúüñ]{2,16}$/i.test(word) &&
+      /[aeiou]/.test(plain(word)) && !/(.)\1\1|[^aeiou]{4}/.test(plain(word))))) return ''
+  return raw
+}
+
+function purchaseTitle(products,shop) {
+  const [first,second]=products
+  if (!first) return shop?'Compra en '+shop:'Compra'
+  const start=first[0].toUpperCase()+first.slice(1)
+  const label=products.size>2?start+', '+second+' y más':second?start+' y '+second:start
+  return shop && label.length+shop.length<=75?label+' · '+shop:label
+}
+
 function itemName(row) {
   const name = row
     .replace(/^[\s#*.-]*(?:\d+(?:[.,]\d+)?\s*(?:x|und?s?|unid|kg|uds?|u)?\s+)+/i,'')
     .replace(/\s+(?:(?:x|und?s?|unid|kg|uds?|u)\s+)?(?:\$|COP\b|\d).*$/i,'')
     .replace(/^[^\p{L}]+|[^\p{L}\d]+$/gu,'').trim()
     .replace(/\s+(?:x|y|yx)$/i,'')
-  if (!/^\p{L}[\p{L}\d .&'’-]+$/u.test(name) || !/\p{L}{2}/u.test(name) ||
-      metadata.test(plain(name)) || tableHeader.test(plain(name)) || summary.test(plain(name))) return ''
-  const short = name.split(' ').slice(0,3).join(' ').slice(0,23).trim()
-  return short[0].toUpperCase() + short.slice(1).toLowerCase()
+  if (metadata.test(plain(name)) || tableHeader.test(plain(name)) || summary.test(plain(name))) return ''
+  return productLabel(name)
 }
 
 // Product codes are more reliable than right-aligned prices on multiline
@@ -200,35 +253,31 @@ function storePurchase(lines) {
     if (!match) continue
     const name=match[2].split(/\s+(?:\d|[$%]|UN\b|UND\b|IVA\b)/i)[0].trim()
     if (/\b(?:facturacion|direccion|nombre|tel|fecha|efectivo|subtotal|resolucion|hora|cedula|caja|gerente|direccion|cajera|comprador|vendedor|consumidor|representacion|ahorr\w*|anorro|impuesto|puntos|pagos?|nit|resolucion|vigencia|fecha|cliente|telefonos?|documento|cajero|precio|descuentos?|promocion|factura|ajuste)\b/.test(plain(name))) continue
-    const clean = name.replaceAll('/',' ').split(' ').filter(w=>/^[\p{L}]{2,}$/u.test(w)).slice(0,3)
-    if (!clean.length) continue
-    const words=clean.map(w=>w.toLowerCase())
-    if (shop==='Olímpica' && words.length>1) words.length=1
-    if (words[0]==='atun') words[0]='atún'
-    if (words[0]==='cafe') words[0]='café'
-    if (words.at(-1)==='pet') words[words.length-1]='PET'
-    names.add(words.join(' '))
+    const label=productLabel(name)
+    if (label) names.add(label)
   }
-  const [a,b]=names
-  const title=!a?'Compra':a[0].toUpperCase()+a.slice(1)+(b?(names.size>2?', '+b+' y más':' y '+b):'')
-  return {detail:a?title+' · '+shop:'Compra en '+shop,groceries:true,shop}
+  return {detail:purchaseTitle(names,shop),shop,hasItems:names.size>0}
 }
 
 function storeAmount(lines) {
   // When savings or rounding follow "total neto", use the later actual
   // total only if confirmed by the printed adjustment or cash minus change.
+  // Let the general parser compare all explicit final amounts, even when
+  // a known chain also prints an earlier subtotal or a conflicting amount.
+  if (lines.some(line=>/\ba pagar\b/.test(line))) return null
   const values={}
   for (const line of lines) {
     if (/resumen de impuestos|detalle de impuestos/.test(line)) break
-    const match=line.match(/(subtotal\s*\/\s*total|total neto|ahorro adicional|^total|^efectivo|^cambio|valor a pagar)\s*[^a-z0-9]*([\d,.]+)\s*(?:cop)?$/)
+    const match=line.match(/(subtotal\s*\/\s*total|total neto|ahorro adicional|^total|^efectivo|^cambio)\s*[^a-z0-9]*([\d,.]+)\s*(?:cop)?$/)
     if (!match) continue
     const value=Number(match[2].replace(/[.,]00$/,'').replace(/[.,]/g,''))
     if (!Number.isSafeInteger(value)||value<=0||value>9999999999999) continue
     const key=match[1].replace(/\s*\/\s*/,'/')
+    if (values[key] && values[key]!==value && key==='subtotal/total') return {amount:null,choices:[values[key],value]}
     values[key]=value
   }
   const total=values.total, net=values['total neto']
-  const final=values['valor a pagar']||values['subtotal/total']
+  const final=values['subtotal/total']
   if (final) return {amount:final,choices:[final]}
   if (net && total && total<net && lines.some(l=>l.includes('ahorro adicional'))) {
     if (total===net-values['ahorro adicional'] || total===values.efectivo-values.cambio) {
@@ -265,27 +314,22 @@ function purchase(lines, normalized) {
     if (!shop && !inTable && !products.size && i<7 &&
         vendor.length<=50 && /\p{L}{2}/u.test(vendor) && !/\d{3}|\$|[<>@:/]/.test(vendor) &&
         !metadata.test(vendorKey) && !/\b(?:valor|precio|monto|pagar|total|electronic[ao]|original|copia|regimen|responsable|vencimiento|comprobante|pago|transferencia|unidades|items|cantidad)\b/.test(vendorKey)) {
-      // Colombian receipts can show the legal entity rather than the store brand.
-      shop = /^jeronimo martins colombia\b/.test(vendorKey) ? 'Ara' : vendor
-      continue
+      shop = shopLabel(vendor)
+      if (shop) continue
     }
     // A weighed product has a separate quantity × unit price line.
     if (/^\d+(?:[.,]\s*\d+)?\s*(?:kgm?|k6m|gr?|und?s?|ea|lt?|ml)\b/i.test(key)) continue
-    if (metadata.test(key) || /[%@:\/]|(?:\d[-.]){2}\d/.test(line)) continue
+    if (metadata.test(key) || /(?:\d[-.]){2}\d/.test(line)) continue
     const item = line.replace(/(\d)[.,]\s+(?=\d{3}\b)/g,'$1.')
     const price = item.match(priceSuffix)
     if (!price && !(inTable && priceSuffix.test(lines[i+1]||''))) continue
     const name = itemName(price ? item.slice(0,price.index) : item)
-    if (name) { products.add(name); inTable = true }
+    // Even an unrecognized product price is not a grand total.
+    if (name || (price && /[a-z]{2}/.test(key))) inTable = true
+    if (name) products.add(name)
   }
-  const [first,next] = products
-  const second = next?.toLowerCase()
-  const groceries = [...products].filter(name=>/\b(?:aguacate|banano|arroz|leche|pan|huevos?|cafe|queso|mantequilla|pollo|carne|tomate|papa|azucar|yogur|pasta|harina|frijol|frijoles|agua|jugo|galletas)\b/.test(plain(name))).length>=2
-  const title = products.size>2 ? first+', '+second+' y más' :
-    second ? first+' y '+second : first
-  if (!title) return {detail:shop?'Compra en '+shop:'Compra',paymentLines}
-  const detail = title+(shop?' · '+shop:'')
-  return {detail:detail.length<=78?detail:title,paymentLines,groceries,hasItems:true}
+  const groceries = [...products].some(name=>/\b(?:aguacate|banano|arroz|leche|pan|huevos?|cafe|queso|mantequilla|pollo|carne|tomate|papa|azucar|yogur|pasta|harina|frijol|frijoles|agua|jugo|galletas)\b/.test(plain(name)))
+  return {detail:purchaseTitle(products,shop),paymentLines,groceries,hasItems:inTable,products}
 }
 
 export function parseReceipt(raw) {
@@ -314,8 +358,9 @@ export function parseReceipt(raw) {
     (store || invoice?.groceries)?'Alimentación':isPurchase?'Compras':'Otros gastos'
   const money = /\b(?:usd|eur|mxn)\b/.test(text) ? {amount:null,choices:[]} :
     (store && storeAmount(normalized)) || amountFrom(isPurchase ? invoice.paymentLines : normalized,bank,isPurchase)
+  const purchaseDetail = store && !store.hasItems ? purchaseTitle(invoice.products,store.shop) : store?.detail || invoice?.detail
   const detail = internal?'Transferencia entre cuentas':
-    !bank?(isPurchase||money.amount?store?.detail||invoice.detail:''):
+    !bank?(isPurchase||money.amount?purchaseDetail:''):
     incoming&&from?'Transferencia de '+from:outgoing&&to?'Transferencia a '+to:
     nequi?'Transferencia por Nequi':'Transferencia'
   return {type,isPurchase,...money,...timestamps(normalized),nequi,category,detail,

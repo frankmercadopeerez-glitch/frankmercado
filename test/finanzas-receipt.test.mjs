@@ -134,3 +134,34 @@ test('Grupo Éxito: toma el valor final con impuestos y no vuelve a descontar el
   assert.equal(data.date,'2024-02-15')
   assert.equal(data.time,'20:34')
 })
+
+test('El título omite filas dañadas y el total conserva el descuento aunque la fecha esté en otra línea',()=>{
+  const data=read(['Tienda X!Z% 8','Factura de venta 91','Fecha de expedición:',
+    '28 / 12 / 2026','Huevos @@@ XX---Z 12.000','AQW....Z 8.000',
+    'Subtotal $ 20.000','Descuento $ 2.000','TOTAL A PAGAR $ 18.000',
+    'Efectivo $ 50.000','Cambio $ 32.000','Fecha impresión 29/12/2026 08:30'].join('\n'))
+  assert.equal(data.detail,'Huevos')
+  assert.equal(data.date,'2026-12-28')
+  assert.equal(data.amount,18000)
+  assert.equal(read('Factura\nFecha emisión 28/12/2026 Fecha de vencimiento 30/12/2026\nTOTAL 2000').date,'2026-12-28')
+})
+
+test('Solo productos y comercios reconocibles, sin inventar el precio ni la fecha',()=>{
+  assert.equal(read('Tiendas D1\nFactura\n123456 HUEVOS AA 5.000\n791234 XYLZQW 1.500\nTOTAL 6500').detail,'Huevos · D1')
+  assert.equal(read('Factura\nHuevos *** XX 5.000\n##Xz 1.500\nArroz $$$ 2.000\nTotal 8500').detail,'Huevos y arroz')
+  assert.equal(read('Tiendas D1\nFactura\n123456 AQ..B@ 10.000\nTOTAL 10000').detail,'Compra en D1')
+  const r=read('Tienda !!!##@@\nFactura\nXXQQQ $ 9.000\nSubtotal 9.000\nVence 28/02/2027')
+  assert.equal(r.detail,'Compra')
+  assert.equal(r.date,'')
+  assert.equal(r.amount,null)
+  assert.equal(read('XYZQ $ 20.000').amount,null)
+})
+
+test('Tiendas conocidas: dos totales a pagar distintos requieren confirmación',()=>{
+  for(const shop of ['Tiendas D1','Grupo Éxito','Olímpica S.A.']){
+    const r=read(shop+'\nFactura\n28/12/2026\nFecha impresión 29/12/2026 10:30\nTOTAL A PAGAR 30.000\nTOTAL A PAGAR 25.000')
+    assert.equal(r.date,'2026-12-28')
+    assert.equal(r.amount,null)
+    assert.deepEqual(r.choices,[30000,25000])
+  }
+})

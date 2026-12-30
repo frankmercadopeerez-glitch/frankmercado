@@ -79,7 +79,32 @@ async function longReceipt(image,worker,canvas,report){
       if(centre>=start && centre<end) lines.push(text.trim())
     }
   }
-  return parseReceipt(lines.join('\n'))
+  const first=parseReceipt(lines.join('\n'))
+  if (first.failed || (first.date && (first.amount || first.choices.length))) return first
+  // Retry only the ends that are missing. Never use an isolated item price
+  // as a total, or replace a date or amount already found in the full scan.
+  report(0,count)
+  await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT})
+  const ends=[]
+  const footerTop=Math.max(0,h-1500)
+  for (const top of first.date || !footerTop ? [footerTop] : [0,footerTop]) {
+    canvas.height=Math.min(h,1500)
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    ctx.fillStyle='white'
+    ctx.fillRect(0,0,w,canvas.height)
+    ctx.drawImage(image,0,-top,w,h)
+    normalize(canvas,ctx)
+    ends.push((await worker.recognize(canvas)).data.text)
+  }
+  return supplement(first,parseReceipt(ends.join('\n')))
+}
+
+function supplement(first,second) {
+  if (second.failed) return second
+  if (!first.detail && !first.isPurchase) return {...second,date:first.date||second.date,time:first.time||second.time}
+  const useAmount = !first.amount && !first.choices.length && (!first.isPurchase || second.isPurchase)
+  return {...first,amount:useAmount?second.amount:first.amount,choices:useAmount?second.choices:first.choices,
+    date:first.date||second.date,time:first.time||second.time}
 }
 
 export async function readPhoto(file,progress){
@@ -107,15 +132,17 @@ export async function readPhoto(file,progress){
   try{
     await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_BLOCK})
     if (long) return await longReceipt(image,worker,canvas,(part,total)=>{
-      phase='Leyendo parte '+part+' de '+total+'…'
+      phase=!part?'Verificando la fecha y el total…':'Leyendo parte '+part+' de '+total+'…'
       progress(phase)
     })
     const {data:{text}}=await worker.recognize(canvas)
-    const result=parseReceipt(text)
+    let result=parseReceipt(text)
     const discount = /\bdescuentos?\b/i.test(text)
-    if (result.failed || result.discountVerified) return result
-    if ((result.amount || result.choices.length) && !(uneven && discount)) return result
-    if (uneven && (result.isPurchase || discount || !result.detail)) {
+    if (result.failed) return result
+    const hasAmount=result.amount || result.choices.length
+    const verifyDiscount=uneven && discount && !result.discountVerified
+    if (hasAmount && !verifyDiscount && (result.date || !result.isPurchase)) return result
+    if (verifyDiscount || (uneven && !hasAmount && (result.isPurchase || !result.detail))) {
       // A tighter second pass improves segmentation of wide totals and card charges.
       progress('Verificando el total y los descuentos…')
       const footer=document.createElement('canvas')
@@ -126,18 +153,14 @@ export async function readPhoto(file,progress){
       const second=parseReceipt((await worker.recognize(footer)).data.text)
       if (second.failed) return second
       if (second.discountVerified || (!discount && second.isPurchase && second.amount)) {
-        return {...result,amount:second.amount,choices:second.choices,discountVerified:second.discountVerified}
-      }
-      if (discount) return {...result,amount:null}
+        result={...result,amount:second.amount,choices:second.choices,discountVerified:second.discountVerified}
+        if (result.date) return result
+      } else if (discount) return {...result,amount:null}
     }
     // A second layout pass can recover the isolated right-hand totals on POS slips.
-    progress('Buscando el total…')
+    progress('Verificando la fecha y el total…')
     await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT})
     const second=parseReceipt((await worker.recognize(canvas)).data.text)
-    if(second.failed || !result.detail)return second
-    // Do not let a sparse pass with only a detached item price override an invoice.
-    const useAmount = !result.isPurchase || second.isPurchase
-    return {...result,amount:useAmount?second.amount:null,choices:useAmount?second.choices:[],
-      date:result.date||second.date,time:result.time||second.time}
+    return supplement(result,second)
   }finally{await worker.terminate()}
 }
