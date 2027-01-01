@@ -14,10 +14,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
+      content="default"
     />
     <meta name="apple-mobile-web-app-title" content="Finanzas Frank" />
-    <meta name="theme-color" content="#02040a" />
+    <meta name="theme-color" content="#111314" />
     <script>
       const systemTheme = matchMedia("(prefers-color-scheme: dark)");
       let themeMode = "auto";
@@ -28,7 +28,7 @@
         const root = document.documentElement;
         root.dataset.theme = dark ? "dark" : "light";
         root.dataset.mode = themeMode;
-        document.querySelector('meta[name="theme-color"]').content = dark ? "#02040a" : "#f5f7fb";
+        document.querySelector('meta[name="theme-color"]').content = dark ? "#111314" : "#f7f7f4";
         document.querySelectorAll(".theme-switch select").forEach(select => {
           select.value = themeMode;
           select.parentElement.title = "Tema: " + select.selectedOptions[0].textContent;
@@ -47,10 +47,6 @@
     <!-- PWA -->
     <link rel="manifest" href="/finanzas/manifest.json?v=5" />
     <link rel="apple-touch-icon" sizes="180x180" href="/finanzas/apple-touch-icon.png?v=5" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet" media="print" onload="this.media='all'"
-    />
     <link rel="stylesheet" href="/finanzas/tailwind.css?v=4" />
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -81,12 +77,8 @@
       }
       * { box-sizing: border-box; }
       body {
-        font-family: "Poppins", system-ui, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
         background: var(--bg);
-        background-image:
-          radial-gradient(ellipse 90% 50% at 10% 0%, rgba(245,188,69,0.07) 0%, transparent 60%),
-          radial-gradient(ellipse 70% 60% at 90% 100%, rgba(56,189,248,0.07) 0%, transparent 60%);
-        background-attachment: fixed;
         color: var(--text);
         min-height: 100dvh;
         overflow-x: hidden;
@@ -102,14 +94,6 @@
       }
       #main-app button:active, #mas-drawer button:active {
         transform: scale(0.97);
-      }
-
-      /* Tarjeta héroe (Patrimonio): mayor peso visual y jerarquía */
-      .hero-card {
-        box-shadow:
-          0 10px 34px rgba(0,0,0,0.5),
-          0 0 0 1px rgba(245,188,69,0.10),
-          inset 0 1px 0 rgba(255,255,255,0.08);
       }
 
       /* Entrada de Finanzas Frank. Sin fuentes ni imágenes externas. */
@@ -165,77 +149,17 @@
       #data-loading.fm-done .fm-coin,#data-loading.fm-done .fm-coin::after {animation-play-state:paused}
       #data-loading:not(.fm-done) ~ #lock-screen {visibility:hidden}
 
-      /* ── Top Header ───────────────────────────── */
       #top-header {
-        padding-top: var(--sat);
-        background: rgba(6,9,16,0.75);
-        backdrop-filter: blur(20px) saturate(180%);
-        -webkit-backdrop-filter: blur(20px) saturate(180%);
-        border-bottom: 1px solid var(--glass-b);
         position: sticky;
         top: 0;
+        padding-top: var(--sat);
+        background: var(--bg);
         z-index: 30;
       }
-
-      /* ── Glass Cards ─────────────────────────── */
-      .glass-card {
-        background: var(--glass);
-        backdrop-filter: blur(16px) saturate(160%);
-        -webkit-backdrop-filter: blur(16px) saturate(160%);
-        border: 1px solid var(--glass-b);
+      .glass-card, .kpi-card {
+        background: var(--panel);
+        border: 1px solid var(--edge);
         border-radius: var(--r-card);
-        box-shadow: 0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
-        transition: box-shadow 0.25s, border-color 0.25s;
-      }
-      .glass-card:hover {
-        box-shadow: 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.09);
-        border-color: rgba(245,188,69,0.2);
-      }
-
-      /* ── KPI Cards ───────────────────────────── */
-      .kpi-card {
-        background: var(--glass);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid var(--glass-b);
-        border-radius: var(--r-card);
-        box-shadow: 0 4px 20px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
-        padding: 1rem 1.25rem;
-        position: relative;
-        overflow: hidden;
-      }
-      .kpi-card::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%);
-        pointer-events: none;
-        border-radius: inherit;
-      }
-      .kpi-card .kpi-icon {
-        position: absolute;
-        right: 0.75rem;
-        top: 50%;
-        transform: translateY(-50%);
-        opacity: 0.06;
-        width: 3.2rem;
-        height: 3.2rem;
-      }
-      .kpi-card .kpi-label {
-        font-size: 0.65rem;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--text2);
-      }
-      .kpi-card .kpi-value {
-        font-size: clamp(0.85rem, 3.5vw, 1.6rem);
-        font-weight: 700;
-        line-height: 1.2;
-        margin-top: 0.2rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
 
       /* ── Tab Panel Animations ───────────────── */
@@ -271,66 +195,6 @@
       .money, .kpi-value { transition: filter 0.25s ease; }
       .nav-item { transition: color 0.2s, transform 0.1s; }
 
-      /* ── Bottom Nav ──────────────────────────── */
-      #bottom-nav {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: calc(var(--bnav-h) + var(--sab));
-        padding-bottom: var(--sab);
-        background: rgba(6,9,16,0.8);
-        backdrop-filter: blur(40px) saturate(200%);
-        -webkit-backdrop-filter: blur(40px) saturate(200%);
-        border-top: 1px solid rgba(255,255,255,0.06);
-        display: flex;
-        align-items: center;
-        justify-content: space-around;
-        z-index: 40;
-        padding-left: max(env(safe-area-inset-left,0px), 4px);
-        padding-right: max(env(safe-area-inset-right,0px), 4px);
-      }
-      .nav-item {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 3px;
-        padding: 6px 10px;
-        border-radius: 14px;
-        cursor: pointer;
-        color: var(--text3);
-        font-size: 0.58rem;
-        font-weight: 600;
-        letter-spacing: 0.03em;
-        transition: color 0.2s;
-        flex: 1;
-        border: none;
-        background: transparent;
-        min-width: 0;
-      }
-      .nav-item svg { width: 22px; height: 22px; stroke-width: 1.8; }
-      .nav-item.active { color: var(--accent); }
-      .nav-item.active svg { filter: drop-shadow(0 0 8px rgba(245,188,69,0.55)); }
-      .nav-fab {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        width: 52px;
-        height: 52px;
-        border-radius: 16px;
-        background: linear-gradient(135deg, #F5BC45 0%, #E8A020 100%);
-        box-shadow: 0 4px 20px rgba(245,188,69,0.45), inset 0 1px 0 rgba(255,255,255,0.25);
-        cursor: pointer;
-        border: none;
-        color: #1a0f00;
-        margin-bottom: 4px;
-        transition: transform 0.15s, box-shadow 0.15s;
-        flex-shrink: 0;
-      }
-      .nav-fab:active { transform: scale(0.93); box-shadow: 0 2px 10px rgba(245,188,69,0.3); }
-      .nav-fab svg { width: 24px; height: 24px; stroke-width: 2.5; }
-
       /* ── Más Drawer ──────────────────────────── */
       #mas-drawer-overlay {
         position: fixed; inset: 0; z-index: 38;
@@ -346,11 +210,9 @@
         position: fixed;
         bottom: 0;
         left: 0; right: 0;
-        background: rgba(10,14,26,0.95);
-        backdrop-filter: blur(30px) saturate(200%);
-        -webkit-backdrop-filter: blur(30px) saturate(200%);
-        border-top: 1px solid rgba(255,255,255,0.1);
-        border-radius: 22px 22px 0 0;
+        background: var(--panel);
+        border-top: 1px solid var(--edge);
+        border-radius: 16px 16px 0 0;
         z-index: 39;
         padding: 12px 20px calc(var(--bnav-h) + var(--sab) + 20px);
         transform: translateY(110%);
@@ -460,7 +322,6 @@
         font-weight: 600;
         box-shadow: 0 8px 24px rgba(0,0,0,0.5);
         border: 1px solid rgba(34,214,138,0.4);
-        backdrop-filter: blur(10px);
         transition: transform 0.3s ease, opacity 0.3s ease;
         opacity: 0;
         pointer-events: none;
@@ -476,8 +337,6 @@
         border-radius: 16px;
         border: 1px solid var(--glass-b);
         background: var(--glass);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
         padding: 1rem;
       }
 
@@ -521,8 +380,6 @@
         border-radius: 16px;
         border: 1px solid rgba(255,255,255,0.09);
         background: rgba(255,255,255,0.04);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
         padding: 14px;
         cursor: pointer;
         transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
@@ -690,138 +547,6 @@
       #main-app .bg-blue-50 { background-color: rgba(56,189,248,0.08) !important; }
       #main-app .rounded-xl.border.border-slate-200 { background-color: rgba(255,255,255,0.03) !important; }
 
-      /* Liquid Glass de alto contraste para uso movil y luz exterior */
-      :root {
-        --bg: #02040a;
-        --bg2: #080d18;
-        --glass: rgba(255, 255, 255, 0.09);
-        --glass-b: rgba(255, 255, 255, 0.19);
-        --glass-hover: rgba(255, 255, 255, 0.14);
-        --text: #ffffff;
-        --text2: #cbd5ea;
-        --text3: #8796b8;
-        --bnav-h: 86px;
-      }
-      body {
-        background-color: var(--bg);
-        background-image:
-          radial-gradient(ellipse 75% 42% at 12% -5%, rgba(245,188,69,0.13), transparent 65%),
-          radial-gradient(ellipse 65% 50% at 95% 105%, rgba(56,189,248,0.12), transparent 66%);
-      }
-      #top-header {
-        background:
-          linear-gradient(180deg, rgba(13,18,31,0.92), rgba(4,7,14,0.86));
-        border-bottom-color: rgba(255,255,255,0.2);
-        box-shadow: 0 8px 30px rgba(0,0,0,0.42), inset 0 -1px 0 rgba(255,255,255,0.05);
-      }
-      .glass-card,
-      .kpi-card {
-        background:
-          linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.055) 52%, rgba(255,255,255,0.075));
-        border-color: rgba(255,255,255,0.2);
-        box-shadow:
-          0 12px 34px rgba(0,0,0,0.44),
-          inset 0 1px 0 rgba(255,255,255,0.17),
-          inset 0 -1px 0 rgba(255,255,255,0.035);
-      }
-      .kpi-card .kpi-icon { opacity: 0.13; }
-      .kpi-card .kpi-label { color: var(--text2); }
-
-      #bottom-nav {
-        left: 50%;
-        right: auto;
-        bottom: max(8px, var(--sab));
-        width: min(calc(100% - 18px), 720px);
-        height: 76px;
-        padding: 7px 8px;
-        transform: translateX(-50%);
-        overflow: hidden;
-        isolation: isolate;
-        border: 1px solid rgba(255,255,255,0.34);
-        border-radius: 28px;
-        background:
-          linear-gradient(145deg, rgba(255,255,255,0.19), rgba(255,255,255,0.075) 43%, rgba(7,12,23,0.82) 78%),
-          rgba(7,11,20,0.84);
-        backdrop-filter: blur(34px) saturate(210%) contrast(112%);
-        -webkit-backdrop-filter: blur(34px) saturate(210%) contrast(112%);
-        box-shadow:
-          0 18px 48px rgba(0,0,0,0.64),
-          0 3px 10px rgba(0,0,0,0.48),
-          inset 0 1px 0 rgba(255,255,255,0.42),
-          inset 0 -1px 0 rgba(255,255,255,0.08),
-          0 0 0 1px rgba(0,0,0,0.32);
-      }
-      #bottom-nav::before {
-        content: "";
-        position: absolute;
-        z-index: -1;
-        pointer-events: none;
-        inset: 0;
-        background:
-          radial-gradient(ellipse 52% 75% at 12% 0%, rgba(255,255,255,0.23), transparent 58%),
-          linear-gradient(105deg, transparent 28%, rgba(255,255,255,0.08) 49%, transparent 69%);
-      }
-      .nav-item {
-        min-height: 58px;
-        padding: 6px 5px;
-        gap: 4px;
-        border: 1px solid transparent;
-        border-radius: 20px;
-        color: #aebbd3;
-        font-size: 0.61rem;
-        font-weight: 700;
-        text-shadow: 0 1px 5px rgba(0,0,0,0.9);
-        transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
-      }
-      .nav-item svg {
-        width: 23px;
-        height: 23px;
-        stroke-width: 2.15;
-        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8));
-      }
-      .nav-item.active {
-        color: #ffe199;
-        background:
-          linear-gradient(145deg, rgba(245,188,69,0.28), rgba(245,188,69,0.11));
-        border-color: rgba(255,213,124,0.42);
-        box-shadow:
-          inset 0 1px 0 rgba(255,255,255,0.22),
-          0 5px 16px rgba(245,188,69,0.13);
-      }
-      .nav-item.active svg {
-        stroke-width: 2.45;
-        filter: drop-shadow(0 0 9px rgba(245,188,69,0.85));
-      }
-      .nav-fab {
-        width: 56px;
-        height: 56px;
-        margin: 0 4px;
-        border-radius: 20px;
-        border: 1px solid rgba(255,241,201,0.8);
-        background:
-          linear-gradient(145deg, #ffd878 0%, #f5bc45 48%, #d8880d 100%);
-        box-shadow:
-          0 8px 22px rgba(245,188,69,0.52),
-          inset 0 2px 0 rgba(255,255,255,0.55),
-          inset 0 -2px 0 rgba(100,51,0,0.2);
-      }
-      .nav-fab svg { stroke-width: 3; filter: drop-shadow(0 1px 2px rgba(255,255,255,0.25)); }
-      #mas-drawer {
-        background:
-          linear-gradient(160deg, rgba(29,38,58,0.96), rgba(5,8,16,0.97));
-        border-top-color: rgba(255,255,255,0.28);
-        box-shadow: 0 -18px 50px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.16);
-      }
-      @media (max-width: 640px) {
-        #bottom-nav { width: calc(100% - 14px); border-radius: 26px; }
-        .nav-item { font-size: 0.59rem; }
-        .glass-card, .kpi-card { border-color: rgba(255,255,255,0.23); }
-      }
-      @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-        #bottom-nav { background: #111827; }
-        #top-header { background: #080d18; }
-        .glass-card, .kpi-card { background: #111827; }
-      }
       #tx-scan {
         padding: 14px; border: 1px solid rgba(245,188,69,.28);
         border-radius: 15px; background: rgba(245,188,69,.055); font-size: 13px;
@@ -843,7 +568,7 @@
       #scan-review { display:flex; gap:8px; align-items:center; margin-top: 10px; }
       #scan-reviewed { width: 18px; height: 18px; accent-color:var(--accent); }
     </style>
-    <link rel="stylesheet" href="/finanzas/appearance.css?v=1" />
+    <link rel="stylesheet" href="/finanzas/appearance.css?v=2" />
   </head>
   <body class="antialiased min-h-screen">
     <!-- La misma moneda cubre la validación de sesión y la primera lectura. -->
@@ -1020,16 +745,11 @@
       <!-- HEADER -->
       <header id="top-header">
         <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl flex items-center justify-center" style="background: rgba(245,188,69,0.15); border: 1px solid rgba(245,188,69,0.25)">
-              <i data-lucide="shield" class="w-4 h-4" style="color: var(--accent)"></i>
-            </div>
-            <div>
-              <span class="text-sm font-bold tracking-wide" style="color: var(--text)">Finanzas</span>
-              <span class="text-sm font-bold tracking-wide" style="color: var(--accent)"> Frank</span>
-            </div>
-          </div>
-          <div class="flex items-center gap-3">
+          <button type="button" class="brand-frank" onclick="showTab('resumen')" aria-label="Finanzas Frank · Inicio">
+            <span class="fm-stamp" aria-hidden="true">FM</span>
+            <span>Finanzas <strong>Frank</strong></span>
+          </button>
+          <div class="top-actions">
             <span id="sync-status" class="text-xs flex items-center gap-1" style="color: var(--accent)">
               <i data-lucide="loader" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Conectando...</span>
@@ -1064,70 +784,47 @@
           <!-- TAB RESUMEN / INICIO -->
           <div id="panel-resumen" class="p-4 sm:p-6">
 
-            <!-- PATRIMONIO NETO WIDGET -->
-            <div class="glass-card hero-card mb-5 p-4 sm:p-5" style="border: 1px solid rgba(245,188,69,0.18); background: linear-gradient(135deg, rgba(245,188,69,0.06) 0%, rgba(56,189,248,0.04) 100%)">
-          <div class="flex items-center gap-2 mb-3">
-            <i data-lucide="trending-up" class="w-4 h-4" style="color: var(--accent)"></i>
-            <span class="text-xs font-bold uppercase tracking-widest" style="color: var(--accent)">Resumen Financiero</span>
-            <div class="ml-auto flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full" style="background: var(--green); box-shadow: 0 0 6px var(--green)"></span>
-              <span class="text-xs" style="color: var(--text2)">Tiempo real</span>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div class="rounded-2xl p-3 text-center" id="nw-cuentas-card" style="background: rgba(34,214,138,0.07); border: 1px solid rgba(34,214,138,0.18)">
-              <span class="block text-[10px] font-semibold uppercase tracking-wide mb-1" id="nw-cuentas-label" style="color:var(--green)">Disponible</span>
-              <span class="money block font-bold text-lg leading-tight" style="color: var(--green)" id="nw-cuentas">$0</span>
-              <span class="block text-[9px] mt-0.5" style="color: var(--text3)">cuentas</span>
-            </div>
-            <div class="rounded-2xl p-3 text-center" style="background: rgba(56,189,248,0.07); border: 1px solid rgba(56,189,248,0.18)">
-              <span class="block text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:var(--blue)">Bolsillos</span>
-              <span class="money block font-bold text-lg leading-tight" style="color: var(--blue)" id="nw-bolsillos">$0</span>
-              <span class="block text-[9px] mt-0.5" style="color: var(--text3)">ahorros</span>
-            </div>
-            <div class="rounded-2xl p-3 text-center" style="background: rgba(245,188,69,0.07); border: 1px solid rgba(245,188,69,0.18)">
-              <span class="block text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:var(--accent)">Total</span>
-              <span class="money block font-bold text-lg leading-tight" style="color: var(--accent)" id="nw-cuentas-total">$0</span>
-              <span class="block text-[9px] mt-0.5" style="color: var(--text3)">todo junto</span>
-            </div>
-            <div class="rounded-2xl p-3 text-center" style="background: rgba(167,139,250,0.07); border: 1px solid rgba(167,139,250,0.18)">
-              <span class="block text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:var(--purple)">Flujo Mes</span>
-              <span class="money block font-bold text-lg leading-tight" style="color: var(--purple)" id="nw-flujo">$0</span>
-              <span class="block text-[9px] mt-0.5" style="color: var(--text3)">ingr. − gastos</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- CUENTAS WIDGET -->
-        <div class="glass-card px-4 pt-4 pb-3 mb-4">
-          <div class="flex items-center gap-2 mb-3">
-            <i data-lucide="wallet" class="w-4 h-4" style="color: var(--accent)"></i>
-            <span class="text-xs font-bold uppercase tracking-widest" style="color: var(--accent)">Mis Cuentas</span>
-            <button
-              type="button"
-              onclick="showTab('nuevo'); setTipo('transferencia');"
-              class="ml-auto text-xs font-semibold px-3 py-1.5 rounded-xl transition"
-              style="background: rgba(245,188,69,0.1); color: var(--accent); border: 1px solid rgba(245,188,69,0.2)"
-            >+ Mover</button>
-          </div>
-          <div id="cuentas-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"></div>
-        </div>
-
-        <!-- MES SELECTOR -->
-        <div class="flex items-center justify-between mb-4">
-          <div class="flex items-center gap-1">
-            <button onclick="cambiarMes(-1)" class="p-2 rounded-xl transition" style="background: var(--glass); border: 1px solid var(--glass-b)">
-              <i data-lucide="chevron-left" class="w-4 h-4" style="color: var(--text2)"></i>
-            </button>
-            <span id="mes-label" class="text-base font-bold min-w-[150px] text-center capitalize px-2" style="color: var(--text)"></span>
-            <button onclick="cambiarMes(1)" id="btn-mes-sig" class="p-2 rounded-xl transition" style="background: var(--glass); border: 1px solid var(--glass-b)">
-              <i data-lucide="chevron-right" class="w-4 h-4" style="color: var(--text2)"></i>
-            </button>
-          </div>
-          <span class="text-xs font-medium" style="color: var(--text3)">Detalle mensual</span>
-        </div>
-
-        <!-- KPIs MENSUALES -->
+            <div class="overview-layout">
+              <section class="wallet-side" aria-label="Mis saldos">
+                <div id="nw-cuentas-card" class="balance-sheet">
+                  <svg class="guilloche" aria-hidden="true" viewBox="0 0 180 200" preserveAspectRatio="xMaxYMid slice" fill="none" stroke="currentColor">
+                    <defs>
+                      <path id="etch" d="M12 233C-20 123 214 164 121 37S255 -27 225 -97"/>
+                      <g id="band"><use href="#etch" x="0" y="0"/><use href="#etch" x="6" y="-2"/><use href="#etch" x="12" y="-4"/><use href="#etch" x="18" y="-6"/><use href="#etch" x="24" y="-8"/><use href="#etch" x="30" y="-10"/><use href="#etch" x="36" y="-12"/><use href="#etch" x="42" y="-14"/></g>
+                    </defs>
+                    <use href="#band" x="-30" y="10"/><use href="#band" x="18" y="-6"/><use href="#band" x="66" y="-22"/>
+                  </svg>
+                  <h1 id="nw-cuentas-label">Disponible en cuentas <span>COP</span></h1>
+                  <div class="money" id="nw-cuentas">$0</div>
+                  <div class="balance-split">
+                    <button type="button" onclick="selectWallet(true)">Bolsillos <span class="money" id="nw-bolsillos">$0</span></button>
+                    <div>Total con bolsillos <span class="money" id="nw-cuentas-total">$0</span></div>
+                  </div>
+                </div>
+                <div id="hoy-resumen"></div>
+                <div class="wallet-book">
+                  <div class="wallet-tools">
+                    <div role="group" aria-label="Ver saldos">
+                      <button type="button" aria-pressed="true" aria-controls="cuentas-grid" onclick="selectWallet(false)">Cuentas</button>
+                      <button type="button" aria-pressed="false" aria-controls="cuentas-grid" onclick="selectWallet(true)">Bolsillos</button>
+                    </div>
+                    <button type="button" class="move-funds" onclick="showTab('nuevo'); setTipo('transferencia')">
+                      <i data-lucide="arrow-left-right"></i>Mover
+                    </button>
+                  </div>
+                  <div id="cuentas-grid"></div>
+                </div>
+              </section>
+              <div class="overview-side">
+                <section class="month-block" aria-label="Resumen mensual">
+                  <div class="month-tools">
+                    <h2>Resumen</h2>
+                    <div>
+                      <button aria-label="Mes anterior" onclick="cambiarMes(-1)"><i data-lucide="chevron-left"></i></button>
+                      <span id="mes-label"></span>
+                      <button aria-label="Mes siguiente" onclick="cambiarMes(1)" id="btn-mes-sig"><i data-lucide="chevron-right"></i></button>
+                    </div>
+                  </div>
         <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
           <button type="button" class="kpi-card text-left active:scale-[0.98] transition-transform" style="border-left: 4px solid var(--green)" onclick="irAMovimientosTipo('ingreso')" aria-label="Ver ingresos del mes">
             <p class="kpi-label">Ingresos <span class="normal-case font-normal" style="color: var(--text2)">· mes</span></p>
@@ -1150,26 +847,25 @@
             <i data-lucide="percent" class="kpi-icon"></i>
           </button>
         </div>
-
-            <!-- HOY -->
-            <div id="hoy-resumen" class="mb-4"></div>
-
-            <!-- Negocio del carro: Ingresos + Profit -->
-            <div id="producido-carro-banner" class="mb-4"></div>
-
-            <!-- CATEGORÍAS DEL MES (compacto) -->
-            <div class="flex items-center justify-between mb-2">
+                </section>
+                <div id="producido-carro-banner"></div>
+                <section class="categories-block">
+                  <div class="flex items-center justify-between mb-2">
               <span class="text-[10px] font-bold uppercase tracking-widest" style="color: var(--text3)" id="summary-title">Categorías del mes</span>
               <span id="summary-alerta-chip"></span>
             </div>
             <div id="summary-cats" class="glass-card overflow-hidden mb-4"></div>
 
             <!-- Alertas de presupuesto -->
-            <div id="budget-alerts" class="mb-2"></div>
+                  <div id="budget-alerts"></div>
+                </section>
+              </div>
+            </div>
           </div>
 
           <!-- TAB MOVIMIENTOS -->
           <div id="panel-movimientos" class="p-4 sm:p-6 hidden">
+            <h2>Movimientos</h2>
             <div class="flex items-center justify-between mb-3">
               <label class="flex items-center gap-2 cursor-pointer select-none">
                 <div class="relative">
@@ -1208,27 +904,30 @@
                 </button>
               </div>
             </div>
-            <div class="flex flex-wrap gap-2 items-center mb-4">
+            <div class="tx-filters flex flex-wrap gap-2 items-center mb-4">
               <select
                 id="filter-tipo"
+                aria-label="Tipo de movimiento"
                 class="text-xs rounded-xl border border-slate-200 bg-white p-2 focus:outline-none font-medium text-slate-600"
               >
-                <option value="">Todos los tipos</option>
+                <option value="">Tipo</option>
                 <option value="ingreso">Solo Ingresos</option>
                 <option value="gasto">Solo Gastos</option>
                 <option value="transferencia">Transferencias</option>
               </select>
               <select
                 id="filter-cuenta"
+                aria-label="Cuenta"
                 class="text-xs rounded-xl border border-slate-200 bg-white p-2 focus:outline-none font-medium text-slate-600"
               >
-                <option value="">Todas las cuentas</option>
+                <option value="">Cuenta</option>
               </select>
               <select
                 id="filter-categoria"
+                aria-label="Categoría"
                 class="text-xs rounded-xl border border-slate-200 bg-white p-2 focus:outline-none font-medium text-slate-600"
               >
-                <option value="">Todas las categorías</option>
+                <option value="">Categoría</option>
               </select>
               <button
                 onclick="limpiarFiltros()"
@@ -1875,12 +1574,12 @@
         <i data-lucide="list"></i>
         <span>Movimientos</span>
       </button>
-      <button class="nav-fab" id="nav-nuevo" onclick="showTab('nuevo')" title="Nuevo registro">
-        <i data-lucide="plus"></i>
+      <button class="nav-fab" id="nav-nuevo" onclick="showTab('nuevo')" title="Nuevo registro" aria-label="Nuevo registro">
+        <i data-lucide="plus"></i><span>Nuevo</span>
       </button>
       <button class="nav-item" id="nav-pagos" onclick="showTab('pagos')">
         <i data-lucide="calendar-check"></i>
-        <span>Pagos recurrentes</span>
+        <span>Pagos</span>
       </button>
       <button class="nav-item" id="nav-mas" onclick="toggleMasDrawer()">
         <i data-lucide="grid-2x2"></i>
@@ -2943,7 +2642,7 @@
         btn.style.opacity = esHoy ? "0.3" : "1";
         btn.disabled = esHoy;
         document.getElementById("summary-title").textContent =
-          "Resumen · " + MESES[mesSel.m] + " " + mesSel.y;
+          "Gastos por categoría · " + MESES[mesSel.m].toLowerCase();
         const lbl = document.getElementById("chart-cat-mes-label");
         if (lbl) lbl.textContent = MESES[mesSel.m].toLowerCase();
       }
@@ -3195,14 +2894,14 @@
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           const wasControlled = !!navigator.serviceWorker.controller;
-          const swReloadKey = "finanzas-frank-scan-v15";
+          const swReloadKey = "finanzas-frank-ui-v16";
           navigator.serviceWorker.addEventListener("controllerchange", () => {
             if (!wasControlled || currentTab === "nuevo" || document.querySelector('[id^="modal-"]:not(.hidden)') || sessionStorage.getItem(swReloadKey)) return;
             sessionStorage.setItem(swReloadKey, "1");
             window.location.reload();
           });
           navigator.serviceWorker
-            .register("/finanzas/sw.js?build=scan-v15", {
+            .register("/finanzas/sw.js?build=ui-v16", {
               scope: "/finanzas/",
               updateViaCache: "none",
             })
@@ -3475,6 +3174,16 @@
         return saldos;
       }
 
+      let showingPockets = false;
+      function selectWallet(pockets) {
+        showingPockets = pockets;
+        document.querySelectorAll(".wallet-tools [aria-pressed]").forEach((button, i) => {
+          button.setAttribute("aria-pressed", String(Boolean(i) === pockets));
+        });
+        renderCuentas();
+        lucide.createIcons();
+      }
+
       function renderCuentas() {
         const saldos = calcularSaldoCuentas();
         const grid = document.getElementById("cuentas-grid");
@@ -3483,49 +3192,30 @@
         function makeCard(c) {
           const s = saldos[c] || 0;
           const color = CUENTA_COLORS[c] || "#8892B0";
-          const isBolsillo = BOLSILLOS.includes(c);
           const meta = BOLSILLO_META[c];
           const pctTope = meta?.tope ? Math.max(0,Math.min((s / meta.tope) * 100, 100)) : 0;
           const superaTope = Boolean(meta?.tope) && s > meta.tope;
-          const div = document.createElement("div");
-          div.className =
-            "rounded-xl p-3 min-h-[80px] cursor-pointer active:scale-[0.98] transition-transform " +
-            (isBolsillo
-              ? "border border-dashed border-cyan-700/60 bg-slate-900/80"
-              : "border border-slate-200 bg-white shadow-sm");
-          const titleClass = isBolsillo
-            ? "text-xs text-slate-200 leading-tight whitespace-normal break-words"
-            : "text-xs text-slate-500 truncate";
-          const montoClass = superaTope
-            ? "text-green-400"
-            : s >= 0
-              ? "text-slate-800"
-              : "text-red-600";
-          div.setAttribute("role", "button");
-          div.setAttribute("tabindex", "0");
+          const div = document.createElement("button");
+          div.type = "button";
+          div.className = "ledger-row";
+          div.style.setProperty("--bank", color);
           div.setAttribute("aria-label", `Ver movimientos de ${c}`);
           div.onclick = () => irAMovimientosCuenta(c);
-          div.onkeydown = (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              irAMovimientosCuenta(c);
-            }
-          };
-          div.innerHTML = `<div class="flex items-start gap-1.5 mb-1"><div class="w-2 h-2 rounded-full flex-shrink-0 mt-1" style="background:${color}"></div><p class="${titleClass}" title="${c}">${c}</p><i data-lucide="chevron-right" class="w-3 h-3 ml-auto flex-shrink-0" style="color:var(--text3)"></i></div><p class="money text-sm font-bold ${montoClass}">${fmt(s)}</p>${meta?.tope ? `<p class="text-[10px] text-slate-400 mt-1">Tope: ${fmt(meta.tope)}</p><div class="h-1.5 rounded-full bg-slate-700 mt-1"><div class="h-1.5 rounded-full" style="width:${pctTope}%;background:${superaTope ? "var(--green)" : color}"></div></div>` : ""}${meta?.metaMensual ? `<p class="text-[10px] text-slate-400 mt-1">Meta: ${fmt(meta.metaMensual)}</p>` : ""}`;
+          const badge = showingPockets ? '<i data-lucide="wallet"></i>' :
+            ({"Nu Bank":"nu", Efectivo:"$"}[c] || c.charAt(0));
+          div.innerHTML = `
+            <span class="bank-mark" aria-hidden="true">${badge}</span>
+            <span class="ledger-name">${escapeHtml(c)}
+              ${meta?.tope ? `<small class="money">Tope: ${fmt(meta.tope)}</small>` : ""}
+              ${meta?.metaMensual ? `<small class="money">Meta: ${fmt(meta.metaMensual)}</small>` : ""}
+            </span>
+            <strong class="money" style="color:${s<0?'var(--red)':superaTope?'var(--green)':'inherit'}">${fmt(s)}</strong>
+            <i data-lucide="chevron-right"></i>
+            ${meta?.tope ? `<span class="ledger-line"><span style="width:${pctTope}%"></span></span>` : ""}`;
           return div;
         }
 
-        // Cuentas reales
-        CUENTAS.forEach((c) => grid.appendChild(makeCard(c)));
-
-        // Divisor con etiqueta
-        const divider = document.createElement("div");
-        divider.className = "col-span-2 sm:col-span-3 lg:col-span-4 flex items-center gap-3 py-1";
-        divider.innerHTML = `<div class="flex-1 h-px" style="background:rgba(6,182,212,0.2)"></div><span class="text-[10px] font-bold uppercase tracking-widest" style="color:#06b6d4">Bolsillos</span><div class="flex-1 h-px" style="background:rgba(6,182,212,0.2)"></div>`;
-        grid.appendChild(divider);
-
-        // Bolsillos
-        BOLSILLOS.forEach((b) => grid.appendChild(makeCard(b)));
+        (showingPockets ? BOLSILLOS : CUENTAS).forEach(c => grid.appendChild(makeCard(c)));
       }
 
       // ── Net Worth ─────────────────────────────────────────
@@ -3539,32 +3229,16 @@
         const totalCuentas = saldoDisponible + totalBolsillos;
         const totalDeudas = balanceDebt();
         const netWorth = totalCuentas - totalDeudas;
-        const mes = txDelMes(transactions);
-        const flujoMes =
-          mes
-            .filter((t) => t.tipo === "ingreso")
-            .reduce((s, t) => s + t.monto, 0) -
-          mes
-            .filter((t) => t.tipo === "gasto")
-            .reduce((s, t) => s + t.monto, 0);
         const nwCuentasEl = document.getElementById("nw-cuentas");
         const nwBolsillosEl = document.getElementById("nw-bolsillos");
         const nwCuentasTotalEl = document.getElementById("nw-cuentas-total");
-        const nwFlujoEl = document.getElementById("nw-flujo");
         const nwDeudasStatsEl = document.getElementById("nw-deudas-stats");
         const nwTotalStatsEl = document.getElementById("nw-total-stats");
 
         if (nwCuentasEl) {
           animateNumber(nwCuentasEl, saldoDisponible);
           const neg = saldoDisponible < 0;
-          nwCuentasEl.style.color = neg ? "var(--red)" : "var(--green)";
-          const card = document.getElementById("nw-cuentas-card");
-          if (card) {
-            card.style.background = neg ? "rgba(255,77,106,0.07)" : "rgba(34,214,138,0.07)";
-            card.style.border = neg ? "1px solid rgba(255,77,106,0.3)" : "1px solid rgba(34,214,138,0.18)";
-          }
-          const lbl = document.getElementById("nw-cuentas-label");
-          if (lbl) lbl.style.color = neg ? "var(--red)" : "var(--green)";
+          document.getElementById("nw-cuentas-card").classList.toggle("negative", neg);
         }
         if (nwBolsillosEl) animateNumber(nwBolsillosEl, totalBolsillos);
         if (nwCuentasTotalEl) animateNumber(nwCuentasTotalEl, totalCuentas);
@@ -3572,13 +3246,6 @@
         if (nwTotalStatsEl) {
           animateNumber(nwTotalStatsEl, netWorth);
           nwTotalStatsEl.style.color = netWorth >= 0 ? "var(--soft-green)" : "var(--soft-red)";
-        }
-        if (nwFlujoEl) {
-          animateNumber(nwFlujoEl, flujoMes, (v) => {
-            const r = Math.round(v);
-            return (r >= 0 ? "+" : "") + fmt(r);
-          });
-          nwFlujoEl.style.color = flujoMes >= 0 ? "var(--soft-blue)" : "var(--soft-red)";
         }
 
         // Do not record a partial month during startup or replay cached balances.
@@ -3957,7 +3624,7 @@
         // Poblar select cuentas
         const cuentaEl = document.getElementById("filter-cuenta");
         const curCuenta = cuentaEl.value;
-        cuentaEl.innerHTML = '<option value="">Todas las cuentas</option>';
+        cuentaEl.innerHTML = '<option value="">Cuenta</option>';
         [...CUENTAS, ...BOLSILLOS].forEach((c) => {
           const o = document.createElement("option");
           o.value = c;
@@ -3976,7 +3643,7 @@
               .filter(Boolean),
           ),
         ).sort((a, b) => a.localeCompare(b, "es"));
-        categoriaEl.innerHTML = '<option value="">Todas las categorías</option>';
+        categoriaEl.innerHTML = '<option value="">Categoría</option>';
         categoriasUnicas.forEach((cat) => {
           const o = document.createElement("option");
           o.value = cat;
@@ -4065,30 +3732,30 @@
           const categoriaNombre = normalizarCategoriaNombre(tx.categoria || "");
           const isIn = tx.tipo === "ingreso";
           const isTransf = tx.tipo === "transferencia";
-          const color = isTransf
-            ? "border-blue-200 bg-blue-50"
-            : isIn
-              ? "border-green-200 bg-green-50"
-              : "border-red-100 bg-red-50";
-          const amountColor = isTransf
-            ? "text-blue-600"
-            : isIn
-              ? "text-green-600"
-              : "text-red-600";
+          const color = isTransf ? "var(--blue)" : isIn ? "var(--green)" : "var(--red)";
           const sign = isTransf ? "⇄" : isIn ? "+" : "-";
-          const cuentaColor = CUENTA_COLORS[cuentaNombre] || "var(--quiet)";
-          const destinoColor = CUENTA_COLORS[destinoNombre] || "var(--quiet)";
           const cuentaSafe = escapeHtml(cuentaNombre);
           const destinoSafe = escapeHtml(destinoNombre);
           const categoriaSafe = escapeHtml(categoriaNombre);
           const descripcionSafe = escapeHtml(tx.descripcion || categoriaNombre);
-          const cuentaBadges =
-            isTransf && tx.destino
-              ? `<span class="cuenta-chip" style="background:${cuentaColor}20;color:${cuentaColor}">${cuentaSafe}</span><span class="text-xs text-slate-400 font-semibold">→</span><span class="cuenta-chip" style="background:${destinoColor}20;color:${destinoColor}">${destinoSafe}</span>`
-              : `<span class="cuenta-chip" style="background:${cuentaColor}20;color:${cuentaColor}">${cuentaSafe}</span>`;
-          const div = document.createElement("div");
-          div.className = "rounded-xl border p-3 w-full max-w-full overflow-hidden " + color;
-          div.innerHTML = `<div class="space-y-2"><div class="flex items-start justify-between gap-3"><span class="text-xs text-slate-400 truncate">${fmtDate(tx.fecha)}${tx.hora ? " · " + escapeHtml(tx.hora) : ""}</span><span class="text-base font-bold ${amountColor} whitespace-nowrap flex-shrink-0">${sign}${fmt(tx.monto)}</span></div><div class="flex items-center gap-2 flex-wrap min-w-0">${cuentaBadges}</div><p class="text-sm font-medium text-slate-800 truncate">${descripcionSafe}</p><div class="flex items-center justify-between gap-2"><span class="text-xs px-1.5 py-0.5 rounded-full font-medium ${isIn ? "bg-green-100 text-green-800" : isTransf ? "bg-blue-100 text-blue-800" : "bg-red-100 text-red-800"} inline-block truncate max-w-[72%]">${categoriaSafe}</span><div class="flex gap-2 flex-shrink-0"><button onclick="editTransaction('${tx.id}')" class="text-slate-300 hover:text-blue-500 transition" aria-label="Editar movimiento"><i data-lucide="pencil" class="w-4 h-4"></i></button><button onclick="deleteTransaction('${tx.id}')" class="text-slate-300 hover:text-red-500 transition" aria-label="Eliminar movimiento"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div></div>`;
+          const div = document.createElement("article");
+          div.className = "movement-row";
+          div.innerHTML = `
+            <div class="movement-caption">
+              <strong>${descripcionSafe}</strong>
+              <span class="money" style="color:${color}">${sign}${fmt(tx.monto)}</span>
+            </div>
+            <div class="movement-meta">
+              <div>${cuentaSafe}${isTransf && tx.destino ? " → " + destinoSafe : ""}
+                ${categoriaSafe && categoriaSafe !== descripcionSafe ? " · " + categoriaSafe : ""}
+                <time>${fmtDate(tx.fecha)}${tx.hora ? " · " + escapeHtml(tx.hora) : ""}</time>
+              </div>
+              <button type="button" aria-label="Editar movimiento"><i data-lucide="pencil"></i></button>
+              <button type="button" aria-label="Eliminar movimiento"><i data-lucide="trash-2"></i></button>
+            </div>`;
+          const [edit, remove] = div.querySelectorAll("button");
+          edit.onclick = () => editTransaction(tx.id);
+          remove.onclick = () => deleteTransaction(tx.id);
           tc.appendChild(div);
         });
 
@@ -4411,7 +4078,7 @@
               legend: {
                 labels: {
                   color: Chart.defaults.color,
-                  font: { family: "Poppins", size: 11 },
+                  font: { family: "system-ui", size: 11 },
                   boxWidth: 12,
                   padding: 16,
                 },
@@ -4622,7 +4289,7 @@
             plugins: {
               legend: {
                 labels: {
-                  font: { family: "Poppins", size: 11 },
+                  font: { family: "system-ui", size: 11 },
                   boxWidth: 12,
                   padding: 16,
                 },
@@ -4699,7 +4366,7 @@
                 legend: {
                   position: "right",
                   labels: {
-                    font: { family: "Poppins", size: 10 },
+                    font: { family: "system-ui", size: 10 },
                     boxWidth: 10,
                     padding: 8,
                   },
@@ -4752,7 +4419,7 @@
                 legend: {
                   position: "right",
                   labels: {
-                    font: { family: "Poppins", size: 10 },
+                    font: { family: "system-ui", size: 10 },
                     boxWidth: 10,
                     padding: 8,
                   },
@@ -4816,7 +4483,7 @@
             plugins: {
               legend: {
                 labels: {
-                  font: { family: "Poppins", size: 11 },
+                  font: { family: "system-ui", size: 11 },
                   boxWidth: 12,
                   padding: 16,
                 },
@@ -4888,7 +4555,7 @@
                   grid: { color: Chart.defaults.borderColor },
                 },
                 y: {
-                  ticks: { font: { size: 11, family: "Poppins" } },
+                  ticks: { font: { size: 11, family: "system-ui" } },
                   grid: { display: false },
                 },
               },

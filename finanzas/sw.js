@@ -4,12 +4,12 @@
 //   • CSS local y demás assets: stale-while-revalidate
 //   • Firebase / Firestore / Auth: NUNCA se interceptan (manejan su propio offline)
 
-const CACHE = "finanzas-frank-v15";
+const CACHE = "finanzas-frank-v16";
 const APP_SHELL = [
   "/finanzas",
   "/finanzas/index.html",
   "/finanzas/manifest.json?v=5",
-  "/finanzas/appearance.css?v=1",
+  "/finanzas/appearance.css?v=2",
   "/finanzas/icons.js",
   "/finanzas/photo-form.mjs",
   "/finanzas/icon.svg",
