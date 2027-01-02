@@ -6,8 +6,8 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <link rel="icon" type="image/svg+xml" href="/finanzas/icon.svg?v=5" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/finanzas/icon-192.png?v=5" />
+    <link rel="icon" type="image/svg+xml" href="/finanzas/icon.svg?v=6" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/finanzas/icon-192.png?v=6" />
     <title>Finanzas Frank</title>
     <meta name="robots" content="noindex, nofollow" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -45,8 +45,8 @@
       window.lucide = {createIcons() {}};
     </script>
     <!-- PWA -->
-    <link rel="manifest" href="/finanzas/manifest.json?v=5" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/finanzas/apple-touch-icon.png?v=5" />
+    <link rel="manifest" href="/finanzas/manifest.json?v=6" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/finanzas/apple-touch-icon.png?v=6" />
     <link rel="stylesheet" href="/finanzas/tailwind.css?v=4" />
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -568,7 +568,7 @@
       #scan-review { display:flex; gap:8px; align-items:center; margin-top: 10px; }
       #scan-reviewed { width: 18px; height: 18px; accent-color:var(--accent); }
     </style>
-    <link rel="stylesheet" href="/finanzas/appearance.css?v=2" />
+    <link rel="stylesheet" href="/finanzas/appearance.css?v=3" />
   </head>
   <body class="antialiased min-h-screen">
     <!-- La misma moneda cubre la validación de sesión y la primera lectura. -->
@@ -746,7 +746,9 @@
       <header id="top-header">
         <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
           <button type="button" class="brand-frank" onclick="showTab('resumen')" aria-label="Finanzas Frank · Inicio">
-            <span class="fm-stamp" aria-hidden="true">FM</span>
+            <svg class="fm-stamp" viewBox="0 0 214 214" aria-hidden="true" focusable="false">
+              <use href="#fm-face"/>
+            </svg>
             <span>Finanzas <strong>Frank</strong></span>
           </button>
           <div class="top-actions">
@@ -777,7 +779,7 @@
         </div>
       </header>
 
-      <div class="max-w-7xl mx-auto" style="padding-bottom: calc(var(--bnav-h) + var(--sab) + 16px)">
+      <div id="app-scroll" class="max-w-7xl mx-auto">
         <!-- PANELS CONTAINER -->
         <div id="panels-container">
 
@@ -1925,7 +1927,7 @@
               <i data-lucide="bell" class="w-4 h-4 flex-shrink-0" style="color:var(--soft-blue)"></i>
               <span>
                 <span class="block text-xs font-semibold text-white">Recordatorio de este pago</span>
-                <span class="block text-[11px] mt-0.5" style="color:var(--quiet)">Avisar 2 días antes, 1 día antes y el día del pago</span>
+                <span class="block text-[11px] mt-0.5" style="color:var(--quiet)">7 días antes, 1 día antes y al vencer · 8:00 a. m.</span>
               </span>
             </span>
             <input type="checkbox" id="pago-recordatorio" checked class="w-5 h-5 flex-shrink-0 accent-blue-500" />
@@ -2521,6 +2523,7 @@
       let movimientosExpandido = false;
       function showTab(tab) {
         closeMasDrawer();
+        if (tab !== "pagos") paymentMonth = null;
         currentTab = tab;
         ["resumen","movimientos","estadisticas","empresa","deudas","nuevo","pagos","notas","presupuestos"].forEach(t => {
           const p = document.getElementById("panel-" + t);
@@ -2536,6 +2539,7 @@
         if (tab === "presupuestos") renderPresupuestos();
         const navFab = document.getElementById("nav-nuevo");
         if (navFab) navFab.style.opacity = tab === "nuevo" ? "0.7" : "1";
+        document.getElementById("app-scroll").scrollTop = 0;
         window.scrollTo({ top: 0, behavior: "instant" });
         if (tab === "estadisticas") renderCharts();
         if (tab === "empresa") renderEmpresa();
@@ -2844,8 +2848,9 @@
 
             // Inicializar notas
             initNotas();
-            if (new URLSearchParams(location.search).get("tab") === "pagos") {
-              showTab("pagos");
+            const launch = new URLSearchParams(location.search);
+            if (launch.get("tab") === "pagos") {
+              abrirAvisoPago(launch.get("mes"));
               history.replaceState(null, "", location.pathname);
             }
           } else {
@@ -2887,21 +2892,21 @@
       }, { once:true });
 
       navigator.serviceWorker?.addEventListener("message", ({data}) => {
-        if (data?.type === "show-payments" && auth?.currentUser && currentTab !== "nuevo") showTab("pagos");
+        if (data?.type === "show-payments" && auth?.currentUser) abrirAvisoPago(data.month);
       });
 
       // ── PWA: registrar Service Worker ─────────────────────
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           const wasControlled = !!navigator.serviceWorker.controller;
-          const swReloadKey = "finanzas-frank-ui-v16";
+          const swReloadKey = "finanzas-frank-ui-v17";
           navigator.serviceWorker.addEventListener("controllerchange", () => {
             if (!wasControlled || currentTab === "nuevo" || document.querySelector('[id^="modal-"]:not(.hidden)') || sessionStorage.getItem(swReloadKey)) return;
             sessionStorage.setItem(swReloadKey, "1");
             window.location.reload();
           });
           navigator.serviceWorker
-            .register("/finanzas/sw.js?build=ui-v16", {
+            .register("/finanzas/sw.js?build=ui-v17", {
               scope: "/finanzas/",
               updateViaCache: "none",
             })
@@ -2935,7 +2940,7 @@
 
       async function cargarConfigPush() {
         if (pushServerConfig) return pushServerConfig;
-        const response = await fetch("/api/notificaciones/config", { cache: "no-store" });
+        const response = await fetch("/api/notificaciones/config/", { cache: "no-store" });
         const config = await response.json().catch(() => ({}));
         if (!response.ok || !config.enabled || !config.publicKey) {
           throw new Error(config.error || "El servidor de notificaciones no está disponible.");
@@ -2955,81 +2960,84 @@
           platform: navigator.userAgent,
           updatedAt: new Date().toISOString(),
         }, { merge: true });
+        return hash;
       }
 
+      let testingPush = false;
       async function actualizarEstadoNotificaciones() {
         const panel = document.getElementById("estado-notificaciones-pagos");
-        const banner = document.getElementById("panel-recordatorios-pagos");
-        if (!panel || !banner) return;
-        banner.classList.remove("hidden");
-        if (!soportaNotificacionesPush()) {
-          panel.innerHTML = '<p class="text-xs" style="color:var(--soft-red)">Este navegador no admite alertas push. Instala la app desde Safari o Chrome actualizado.</p>';
+        const button = document.getElementById("activar-avisos");
+        if (!panel || !button) return;
+        button.disabled = testingPush;
+        if (testingPush) {
+          panel.textContent = "Comprobando este teléfono…";
           return;
         }
-        if (Notification.permission === "denied") {
-          panel.innerHTML = '<p class="text-xs" style="color:var(--soft-red)">Las notificaciones están bloqueadas. Actívalas en los ajustes del sitio o de la app instalada.</p>';
+        if (!soportaNotificacionesPush() || Notification.permission === "denied") {
+          button.hidden = true;
+          panel.textContent = !soportaNotificacionesPush()
+            ? "En iPhone, añade la app a Inicio desde Safari y ábrela desde su icono."
+            : "Permite los avisos en los ajustes de la app o del navegador.";
           return;
         }
+        if (Notification.permission !== "granted") return;
         try {
           const registration = await navigator.serviceWorker.ready;
           const subscription = await registration.pushManager.getSubscription();
-          if (subscription && Notification.permission === "granted") {
-            banner.classList.add("hidden");
-            return;
-          }
-          panel.innerHTML = "";
-        } catch (error) {
-          console.warn("Estado de notificaciones:", error);
+          if (!subscription || !panel.isConnected || testingPush) return;
+          const hash = await hashDispositivo(subscription.endpoint);
+          const result = await consultarAvisos(hash, true);
+          if (testingPush || !panel.isConnected) return;
+          panel.textContent = result.active ? "Avisos activos en este dispositivo" : "Activa los avisos para vincular este teléfono.";
+          button.textContent = result.active ? "Probar" : "Activar";
+        } catch {
+          panel.textContent = "No se pudo comprobar este dispositivo. Pulsa Activar para volver a intentarlo.";
         }
       }
 
       async function activarNotificacionesPagos() {
-        if (!soportaNotificacionesPush()) {
-          showToast("Este navegador no admite notificaciones push", "delete");
-          return;
-        }
+        if (testingPush || !soportaNotificacionesPush()) return;
+        testingPush = true;
+        actualizarEstadoNotificaciones();
+        let message;
         try {
-          const config = await cargarConfigPush();
-          const permission = await Notification.requestPermission();
-          if (permission !== "granted") {
-            showToast("Debes permitir las notificaciones para recibir recordatorios", "info");
-            actualizarEstadoNotificaciones();
-            return;
+          // Request directly on tap, before a network request can consume the gesture.
+          if (Notification.permission !== "granted" && await Notification.requestPermission() !== "granted") {
+            throw new Error("Permite los avisos para activar los recordatorios.");
           }
-          const registration = await navigator.serviceWorker.ready;
-          let subscription = await registration.pushManager.getSubscription();
-          if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
+          const [config, registration] = await Promise.all([cargarConfigPush(), navigator.serviceWorker.ready]);
+          const subscription = await registration.pushManager.getSubscription() ||
+            await registration.pushManager.subscribe({
               userVisibleOnly: true,
               applicationServerKey: base64UrlToUint8Array(config.publicKey),
             });
-          }
-          await guardarSuscripcionPush(subscription);
-          await enviarPruebaNotificacionPagos();
-          showToast("Notificaciones activadas en este teléfono", "success");
-          actualizarEstadoNotificaciones();
+          const hash = await guardarSuscripcionPush(subscription);
+          const result = await consultarAvisos(hash, false);
+          if (result.sent !== 1) throw new Error("No se pudo confirmar el envío de prueba.");
+          showToast("Prueba enviada a este dispositivo", "success");
         } catch (error) {
-          console.error("activarNotificacionesPagos:", error);
-          showToast(error.message || "No se pudieron activar las notificaciones", "delete");
+          message = error.message || "No se pudieron activar las notificaciones.";
+          showToast(message, "delete");
+        } finally {
+          testingPush = false;
+          await actualizarEstadoNotificaciones();
+          const status = document.getElementById("estado-notificaciones-pagos");
+          if (message && status) status.textContent = "Prueba sin confirmar. " + message;
         }
       }
 
-      async function enviarPruebaNotificacionPagos() {
-        try {
-          const user = auth && auth.currentUser;
-          if (!user) throw new Error("Inicia sesión antes de enviar una prueba.");
-          const token = await user.getIdToken();
-          const response = await fetch("/api/notificaciones/test", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.error || "No se pudo enviar la prueba.");
-          showToast("Prueba enviada al teléfono", "success");
-        } catch (error) {
-          console.error("enviarPruebaNotificacionPagos:", error);
-          showToast(error.message || "No se pudo enviar la prueba", "delete");
-        }
+      async function consultarAvisos(device, checkOnly) {
+        const user = auth && auth.currentUser;
+        if (!user) throw new Error("Inicia sesión para gestionar los avisos.");
+        const token = await user.getIdToken();
+        const response = await fetch("/api/notificaciones/test/", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ device, checkOnly }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "No se pudo comprobar el envío.");
+        return result;
       }
 
       // ── Tipo ──────────────────────────────────────────────
@@ -5346,11 +5354,21 @@
       // ── Pagos Recurrentes ─────────────────────────────────
       const USD_TRM = 4200;
 
+      let paymentMonth = null;
+      function abrirAvisoPago(month) {
+        const now = new Date();
+        paymentMonth = {y: now.getFullYear(), m: now.getMonth()};
+        if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+          paymentMonth = {y: Number(month.slice(0,4)), m: Number(month.slice(-2))-1};
+        }
+        showTab("pagos");
+      }
+
       function renderPagos() {
-        const mesStr = mesSel.y + "-" + String(mesSel.m + 1).padStart(2, "0");
+        const { y, m } = paymentMonth || mesSel;
+        const mesStr = y + "-" + String(m + 1).padStart(2, "0");
         const today = nowD.getDate();
-        const isCurrentMonth =
-          mesSel.y === nowD.getFullYear() && mesSel.m === nowD.getMonth();
+        const isCurrentMonth = y === nowD.getFullYear() && m === nowD.getMonth();
 
         const items = [];
         pagosRecurrentes
@@ -5358,7 +5376,7 @@
           .forEach((pago) => {
             [...new Set((pago.diasPago || []).map(Number))].forEach((diaPago) => {
               if (!Number.isInteger(diaPago) || diaPago < 1 || diaPago > 31) return;
-              const dia = Math.min(diaPago, new Date(mesSel.y, mesSel.m + 1, 0).getDate());
+              const dia = Math.min(diaPago, new Date(y, m + 1, 0).getDate());
               const check = pagosChecks.find(
                 (c) => c.pagoId === pago.id && Number(c.diaPago) === diaPago && c.mes === mesStr && c.pagado !== false,
               );
@@ -5385,7 +5403,7 @@
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-sm font-semibold flex items-center gap-2" style="color:var(--text)">
               <i data-lucide="calendar-check" class="w-4 h-4" style="color:var(--accent)"></i>
-              Pagos · ${MESES[mesSel.m]} ${mesSel.y}
+              Pagos · ${MESES[m]} ${y}
             </h2>
             <button
               onclick="abrirModalNuevoPago()"
@@ -5404,14 +5422,12 @@
                 </div>
                 <div>
                 <p class="text-xs font-bold" style="color:#bfdbfe">Recordatorios de pago</p>
-                <p class="text-xs mt-0.5" style="color:#7f97b8">2 días antes, 1 día antes y el día del pago. Llegan incluso con la app cerrada.</p>
+                <p class="text-xs mt-0.5" style="color:var(--text2)">7 días antes, 1 día antes y al vencer. A las 8:00 a. m. de Colombia, incluso con la app cerrada.</p>
                 </div>
               </div>
-              <button onclick="activarNotificacionesPagos()" class="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-full" style="background:#2563eb;color:#eff6ff;box-shadow:0 8px 18px rgba(37,99,235,.24)">
-                <i data-lucide="bell" class="w-3.5 h-3.5"></i>Activar
-              </button>
+              <button id="activar-avisos" onclick="activarNotificacionesPagos()" class="flex-shrink-0 text-xs font-bold px-4 py-2 rounded-xl" style="background:var(--gold);color:#191810">Activar</button>
             </div>
-            <div id="estado-notificaciones-pagos" class="mt-2"></div>
+            <div id="estado-notificaciones-pagos" class="mt-2 text-xs" role="status"></div>
           </div>
 
           <div class="rounded-2xl p-4 mb-4" style="background:var(--panel);border:1px solid var(--edge)">

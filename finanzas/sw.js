@@ -4,18 +4,18 @@
 //   • CSS local y demás assets: stale-while-revalidate
 //   • Firebase / Firestore / Auth: NUNCA se interceptan (manejan su propio offline)
 
-const CACHE = "finanzas-frank-v16";
+const CACHE = "finanzas-frank-v17";
 const APP_SHELL = [
   "/finanzas",
   "/finanzas/index.html",
-  "/finanzas/manifest.json?v=5",
-  "/finanzas/appearance.css?v=2",
+  "/finanzas/manifest.json?v=6",
+  "/finanzas/appearance.css?v=3",
   "/finanzas/icons.js",
   "/finanzas/photo-form.mjs",
-  "/finanzas/icon.svg",
-  "/finanzas/icon-192.png",
-  "/finanzas/icon-512.png",
-  "/finanzas/apple-touch-icon.png",
+  "/finanzas/icon.svg?v=6",
+  "/finanzas/icon-192.png?v=6",
+  "/finanzas/icon-512.png?v=6",
+  "/finanzas/apple-touch-icon.png?v=6",
   "/finanzas/tailwind.css?v=4",
 ];
 
@@ -98,8 +98,7 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Finanzas Frank";
   event.waitUntil(self.registration.showNotification(title, {
     body: payload.body || "Tienes un pago pendiente.",
-    icon: "/finanzas/icon-192.png",
-    badge: "/finanzas/icon-192.png",
+    icon: "/finanzas/icon-192.png?v=6",
     tag: payload.tag || "finanzas-pago",
     renotify: true,
     data: { url: payload.url || "/finanzas/?tab=pagos" },
@@ -113,7 +112,7 @@ self.addEventListener("notificationclick", (event) => {
     const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find((client) => client.url.startsWith(self.location.origin + "/finanzas"));
     if (existing) {
-      existing.postMessage({type:'show-payments'});
+      existing.postMessage({type:'show-payments', month:new URL(target).searchParams.get('mes')});
       return existing.focus();
     }
     return clients.openWindow(target);

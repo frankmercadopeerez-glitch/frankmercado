@@ -1,10 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "trailingSlash": true,
-  "crons": [
-    {
-      "path": "/api/cron/pagos",
-      "schedule": "0 14 * * *"
+  "schedules": {
+    "frank-pagos": {
+      "schedule": "30 7 * * *",
+      "timezone": "America/Bogota",
+      "topic": "frank-pagos"
     }
-  ]
+  },
+  "functions": {
+    "api/cron/pagos.js": {
+      "experimentalTriggers": [{"type":"queue/v2beta","topic":"frank-pagos"}]
+    }
+  }
 }

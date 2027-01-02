@@ -1,77 +1,78 @@
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
+const { dispatch, sendReminders } = require("../api/_lib/payment-reminders");
 
-const notifications = [];
-const writes = [];
-const doc = (id, data) => ({
-  id,
-  data: () => data,
-  ref: { delete: async () => {}, set: async (value) => writes.push([id, value]) },
-});
-const collections = {
-  pagos_recurrentes_frank: [
-    doc("wifi", { activo: true, nombre: "WiFi", monto: 120000, moneda: "COP", diasPago: [13, 14, 15] }),
-    doc("already-paid", { activo: true, nombre: "Ya pagado", monto: 1, moneda: "COP", diasPago: [13] }),
-    doc("muted", { activo: true, recordatorioActivo: false, nombre: "Sin aviso", monto: 2, moneda: "COP", diasPago: [13] }),
-  ],
-  pagos_checks_frank: [
-    doc("check", { pagoId: "already-paid", mes: "2026-10", diaPago: 13, pagado: true }),
-  ],
-  notificaciones_dispositivos_frank: [
-    doc("phone", { subscription: { endpoint: "https://push.example", keys: { p256dh: "a", auth: "b" } } }),
-  ],
-};
-const snapshot = (name) => ({ docs: collections[name] || [], empty: !(collections[name] || []).length });
-const db = {
-  collection(name) {
-    return {
-      where: () => ({ get: async () => snapshot(name) }),
-      get: async () => snapshot(name),
-      doc: (id) => ({
-        get: async () => ({ exists: false }),
-        set: async (value) => writes.push([id, value]),
-      }),
-    };
-  },
-};
-
-const moduleUnderTest = { exports: {} };
-const RealDate = Date;
-class TestDate extends RealDate {
-  constructor(...args) {
-    super(...(args.length ? args : ["2026-10-13T14:00:00Z"]));
-  }
+function setup(days, checks = []) {
+  const logs = new Map(), notifications = [];
+  const doc = (id, data) => ({id, data: () => data});
+  const collections = {
+    pagos_recurrentes_frank: [
+      doc("wifi", { nombre: "WiFi", diasPago: days, monto: 22000 }),
+      doc("muted", { recordatorioActivo: false, diasPago: days }),
+      doc("off", { activo: false, diasPago: days }),
+    ],
+    pagos_checks_frank: checks.map(c => doc("paid", { pagoId:"wifi", ...c })),
+    notificaciones_dispositivos_frank: [doc("phone", { subscription: { endpoint:"phone" } })],
+  };
+  const db = {
+    collection(name) {
+      return {
+        where() { return this; },
+        get: async () => ({docs:collections[name]}),
+        doc(id) { return {
+          id, set: async data => logs.set(id,data), delete:async () => logs.delete(id),
+        }; },
+      };
+    },
+    runTransaction: fn => fn({
+      get: async ref => doc(ref.id,logs.get(ref.id)),
+      set: (ref,value) => logs.set(ref.id,value),
+    }),
+  };
+  const push = {sendNotification: async (device, data) => notifications.push(JSON.parse(data))};
+  return { db, push, notifications, collections, send: day => sendReminders(day, db, push) };
 }
 
-vm.runInNewContext(fs.readFileSync("api/cron/pagos.js", "utf8"), {
-  require: (path) => path.includes("firebase-admin")
-    ? { getFirestore: () => db }
-    : { getWebPush: () => ({ sendNotification: async (subscription, payload) => notifications.push([subscription, JSON.parse(payload)]) }) },
-  module: moduleUnderTest,
-  console,
-  Intl,
-  Date: TestDate,
-  Number,
-  Math,
-  Promise,
-  Set,
-  JSON,
-  process: { env: { CRON_SECRET: "secret" } },
+test("Programar la cola para las 8 en Colombia sin ejecutar trabajos de ayer", async () => {
+  const jobs = [], sends = [];
+  const run = (date, message) => dispatch(message,{
+    now:new Date(date), enqueue:(data,opts)=>jobs.push({data,opts}), deliver:day=>sends.push(day),
+  });
+  await run("2027-02-02T12:43:00Z",{});
+  assert.equal(jobs[0].opts.delaySeconds,1020);
+  assert.equal(sends.length,0);
+  await run("2027-02-02T13:00:00Z",jobs[0].data);
+  await run("2027-02-03T13:00:00Z",jobs[0].data);
+  assert.deepEqual(sends,["2027-02-02"]);
 });
 
-const response = {
-  status(code) { this.statusCode = code; return this; },
-  json(value) { this.body = value; return value; },
-};
-
-moduleUnderTest.exports({ headers: { authorization: "Bearer secret" } }, response).then(() => {
-  assert.equal(response.statusCode, 200);
-  assert.equal(notifications.length, 3, "sends today, tomorrow, and two-day reminders while skipping paid and muted payments");
-  const bodies = notifications.map((notification) => notification[1].body).join("\n");
-  assert.match(bodies, /vence hoy/);
-  assert.match(bodies, /vence mañana/);
-  assert.match(bodies, /vence en 2 días/);
-  assert.equal(writes.length, 3, "records every delivery to prevent duplicates");
-  console.log("payment reminder scheduling test passed");
+test("Solo 7/1/0, sin duplicados, omite pagados y respeta el interruptor",async()=>{
+  const mock = setup([13,14,15,20,"20",0,32,21], [{diaPago:21,mes:"2026-10",pagado:true}]);
+  assert.equal(await mock.send("2026-10-13"),3);
+  assert.equal(await mock.send("2026-10-13"),0);
+  assert.match(mock.notifications[0].body,/vence hoy/);
+  assert.match(mock.notifications[1].body,/vence mañana/);
+  assert.match(mock.notifications[2].body,/vence en una semana/);
+  assert.equal(await mock.send("2026-10-14"),2);
+});
+test("Respeta febrero, el día configurado y el siguiente año",async()=>{
+  const mock=setup([31],[{diaPago:31,mes:"2027-02",pagado:true}]);
+  assert.equal(await mock.send("2027-02-21"),0);
+  assert.equal(await mock.send("2028-02-22"),1);
+  const other=setup([1]);
+  assert.equal(await other.send("2027-12-25"),1);
+  assert.match(other.notifications[0].url,/mes=2028-01/);
+});
+test("Si falla un segundo teléfono, no repite el primero",async()=>{
+  const mock=setup([10]);
+  mock.collections.notificaciones_dispositivos_frank.push({id:"tablet",data:()=>({subscription:{endpoint:"tablet"}})});
+  const original=mock.push.sendNotification;
+  mock.push.sendNotification=async (device,payload)=>{
+    if(device.endpoint==="tablet")throw Error("503");
+    return original(device,payload);
+  };
+  await assert.rejects(mock.send("2027-02-10"),/pending/);
+  mock.push.sendNotification=original;
+  assert.equal(await mock.send("2027-02-10"),1);
+  assert.equal(mock.notifications.length,2);
 });

@@ -10,40 +10,34 @@ module.exports = async (req, res) => {
   try {
     const user = await requireUser(req);
     const db = getFirestore();
-    const devices = await db
-      .collection("notificaciones_dispositivos_frank")
-      .where("uid", "==", user.uid)
-      .get();
-
-    if (devices.empty) {
+    const hash = req.body?.device;
+    if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) {
+      return res.status(400).json({ error: "Dispositivo no válido." });
+    }
+    const device = await db.collection("notificaciones_dispositivos_frank").doc(user.uid + "_" + hash).get();
+    const active = device.exists && device.data().uid === user.uid && !!device.data().subscription?.endpoint;
+    if (req.body.checkOnly === true) return res.status(200).json({ active });
+    if (!active) {
       return res.status(404).json({ error: "No hay un teléfono suscrito para esta cuenta." });
     }
 
     const payload = JSON.stringify({
       title: "Notificaciones activadas",
-      body: "Finanzas Frank te avisará 2 días antes, 1 día antes y el día de cada pago.",
+      body: "Te avisaré a las 8:00 a. m. de Colombia: una semana antes, un día antes y el día del pago.",
       url: "/finanzas/?tab=pagos",
       tag: "finanzas-prueba",
     });
     const webpush = getWebPush();
-    const results = await Promise.allSettled(
-      devices.docs.map(async (device) => {
-        const { subscription } = device.data();
-        try {
-          await webpush.sendNotification(subscription, payload, { TTL: 60 });
-          await device.ref.set({ lastTestedAt: new Date().toISOString() }, { merge: true });
-        } catch (error) {
-          if (error.statusCode === 404 || error.statusCode === 410) await device.ref.delete();
-          throw error;
-        }
-      }),
-    );
-
-    const sent = results.filter((result) => result.status === "fulfilled").length;
-    if (!sent) throw new Error("No se pudo entregar la prueba a este dispositivo.");
-    return res.status(200).json({ sent });
+    try {
+      await webpush.sendNotification(device.data().subscription, payload, { TTL: 60, timeout: 10000 });
+    } catch (error) {
+      if (error.statusCode === 404 || error.statusCode === 410) await device.ref.delete();
+      return res.status(503).json({ error: "No se pudo enviar la prueba a este dispositivo." });
+    }
+    return res.status(200).json({ sent: 1 });
   } catch (error) {
-    console.error("payment-notification-test", error);
-    return res.status(error.statusCode || 500).json({ error: error.message || "No se pudo enviar la prueba." });
+    if (error.statusCode === 401) return res.status(401).json({ error: "Vuelve a iniciar sesión." });
+    console.error("payment-notification-test", error.code || "unavailable");
+    return res.status(503).json({ error: "No se pudo verificar este teléfono." });
   }
 };

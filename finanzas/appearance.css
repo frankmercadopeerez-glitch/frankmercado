@@ -10,7 +10,6 @@
 #lock-screen{overflow-y:auto}
 #lock-screen>div{margin-block:auto}
 #top-header button{min-height:38px;min-width:38px;justify-content:center}
-#top-header button svg{width:16px;height:16px}
 #mas-drawer{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
 #mas-drawer:not(.open){visibility:hidden;transition:transform .3s,visibility 0s .3s}
 #ios-banner{bottom:calc(var(--bnav-h) + var(--sab));padding-bottom:1rem}
@@ -73,7 +72,19 @@ body:has([role=dialog]:not(.hidden)){overflow:hidden}
   --glass:var(--panel);--glass-b:var(--edge);--glass-hover:var(--field);
 }
 html{background-color:var(--bg);-webkit-text-size-adjust:100%}
-#top-header>div,#top-header+div{max-width:1140px}
+#top-header>div,#app-scroll{max-width:1140px}
+#app-scroll{padding-bottom:calc(var(--bnav-h) + var(--sab) + 16px)}
+/* Keep the system scroll edge out of the toolbar on installed and touch devices. */
+@media (display-mode:standalone), (pointer:coarse){
+  html:has(#main-app:not(.hidden)),body:has(#main-app:not(.hidden)){overflow:hidden}
+  #main-app:not(.hidden){
+    height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);
+    padding-bottom:calc(var(--bnav-h) + var(--sab))
+  }
+  #top-header{position:static;padding-top:calc(var(--sat) + 8px)}
+  #app-scroll{width:100%;min-width:0;overflow:auto;overscroll-behavior-y:contain;padding-bottom:16px}
+  body:has([role=dialog]:not(.hidden),#mas-drawer.open) #app-scroll{overflow:hidden}
+}
 #top-header>div{padding:10px 24px}
 #top-header{border-bottom:1px solid var(--edge)}
 .brand-frank,.top-actions,.theme-switch,#top-header button{
@@ -81,18 +92,14 @@ html{background-color:var(--bg);-webkit-text-size-adjust:100%}
 }
 #top-header .brand-frank{gap:10px;font-size:18px;font-weight:650;letter-spacing:-.04em;white-space:nowrap}
 .brand-frank strong{color:var(--accent)}
-.fm-stamp{
-  display:grid;place-items:center;width:35px;height:35px;
-  color:#191810;background:var(--gold);border-radius:9px;
-  font-weight:900;letter-spacing:-.1em;padding-right:2px;font-size:16px
-}
+.fm-stamp{width:40px;height:40px;flex:none}
 .top-actions #sync-status{margin-right:8px}
 .top-actions .theme-switch,#top-header .top-actions button{
   border:none!important;background:transparent!important;border-radius:8px;height:40px;
   min-width:40px;font-weight:600;font-size:13px;color:var(--text2)
 }
 #top-header .top-actions button:hover,.top-actions .theme-switch:hover{background:var(--field)!important}
-#top-header button svg,#top-header .theme-switch svg{height:19px;width:19px;stroke-width:1.8}
+#top-header .top-actions svg{height:22px;width:22px;stroke-width:2}
 #top-header #sync-status[data-error]{margin:0}
 #bottom-nav{
   position:fixed;z-index:40;left:0;right:0;bottom:0;
@@ -246,7 +253,7 @@ html{background-color:var(--bg);-webkit-text-size-adjust:100%}
   #top-header>div{padding:7px 10px 7px 16px}
   .top-actions{gap:1px}
   #top-header .brand-frank{letter-spacing:-.035em}
-  .fm-stamp{width:31px;height:31px;font-size:14px}
+  .fm-stamp{width:36px;height:36px}
   .overview-layout,.wallet-side,.overview-side{gap:12px}
   .balance-sheet{padding:17px 18px}
   .balance-split{font-size:12px}
@@ -257,7 +264,9 @@ html{background-color:var(--bg);-webkit-text-size-adjust:100%}
 @media(max-width:370px){
   #top-header>div{padding-inline:10px 6px}
   #top-header .brand-frank{font-size:15px}
-  .fm-stamp{display:none}
+  .fm-stamp{width:32px;height:32px}
+  .brand-frank>span{white-space:normal;text-align:left;line-height:1.05}
+  .brand-frank strong{display:block}
   .top-actions .theme-switch,#top-header .top-actions button{width:37px;min-width:37px}
   .nav-fab{margin-inline:4px;width:42px;height:42px}
   .wallet-tools [role=group]{gap:12px}

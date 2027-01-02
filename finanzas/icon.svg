@@ -1,20 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Finanzas Frank">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 -27 268 268" role="img" aria-label="Finanzas Frank">
+  <rect x="-27" y="-27" width="268" height="268" fill="#111314"/>
   <defs>
-    <linearGradient id="app-bg" x1="72" y1="48" x2="440" y2="464" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#171D29"/>
-      <stop offset="1" stop-color="#05070B"/>
+    <linearGradient id="fm-gold" x1="0" y1="0" x2=".64" y2="1">
+      <stop stop-color="#9e5512"/><stop offset=".26" stop-color="#fff2ae"/>
+      <stop offset=".48" stop-color="#f8bf4d"/><stop offset=".72" stop-color="#b76a12"/>
+      <stop offset=".88" stop-color="#ffdc7b"/><stop offset="1" stop-color="#fff4c2"/>
     </linearGradient>
-    <linearGradient id="gold" x1="150" y1="150" x2="362" y2="362" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFD875"/>
-      <stop offset="0.52" stop-color="#F5BC45"/>
-      <stop offset="1" stop-color="#D98B12"/>
+    <linearGradient id="fm-type" x2=".28" y2="1">
+      <stop stop-color="#fff7ca"/><stop offset=".35" stop-color="#ffdf81"/>
+      <stop offset=".72" stop-color="#f6b233"/><stop offset="1" stop-color="#bc6711"/>
     </linearGradient>
+    <linearGradient id="fm-enamel" x2=".75" y2="1">
+      <stop stop-color="#415065"/><stop offset=".32" stop-color="#182536"/>
+      <stop offset=".75" stop-color="#070e1a"/><stop offset="1" stop-color="#1d2634"/>
+    </linearGradient>
+    <path id="fm-letters" d="M50 80H103L100 93H64L62 104H91L88 116H59L54 138H37Z
+      M92 138L105 80H122L132 108L156 80H174L161 138H144L152 104L128 131L117 104L109 138Z"/>
+    <path id="fm-diamond" d="M0 -7L4 0L0 7L-4 0Z" fill="url(#fm-type)"/>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#app-bg)"/>
-  <circle cx="256" cy="256" r="166" fill="#10151F" stroke="url(#gold)" stroke-width="24"/>
-  <path d="M168 338V282" stroke="#C98217" stroke-width="34" stroke-linecap="round"/>
-  <path d="M232 338V246" stroke="#E6A52C" stroke-width="34" stroke-linecap="round"/>
-  <path d="M296 338V210" stroke="#F5BC45" stroke-width="34" stroke-linecap="round"/>
-  <path d="M158 254L220 214L275 230L350 157" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M310 157H350V197" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="fm-face">
+    <circle cx="107" cy="107" r="102" fill="#8b4e14" stroke="url(#fm-gold)" stroke-width="3"/>
+    <circle cx="107" cy="107" r="99" fill="url(#fm-gold)"/>
+    <circle cx="107" cy="107" r="92" fill="url(#fm-enamel)" stroke="#6c3b11" stroke-width="2"/>
+    <circle cx="107" cy="107" r="87" fill="none" stroke="url(#fm-gold)" stroke-width="5" stroke-dasharray="1 4.06"/>
+    <circle cx="107" cy="107" r="80" fill="none" stroke="url(#fm-gold)" stroke-width="1.5"/>
+    <use href="#fm-letters" y="3" fill="#79400d"/>
+    <use href="#fm-letters" fill="url(#fm-type)" stroke="#ffe7a0" stroke-width=".8"/>
+    <use href="#fm-diamond" x="107" y="161"/>
+    <path d="M70 161H96M118 161H144" stroke="#d49532" stroke-width="1.6"/>
+    <path d="M79 66L95 54L106 60L126 44M113 44H126V57" fill="none" stroke="url(#fm-type)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
 </svg>
